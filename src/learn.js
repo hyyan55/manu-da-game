@@ -4,6 +4,7 @@
 const { FIELDS, TRAITS } = require('./questions');
 const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
+const { cleanSources, findPhotoFromSources, dedupeSources } = require('./sources');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -143,4 +144,35 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
   return { status: 'pending_review', character };
 }
 
-module.exports = { learnCharacter, heuristicExtract, validateExtract, findExisting, nameVariants };
+// تحديث شخصية منتظرة عند فتح الأدمن: حذف المصادر الميتة/المكررة،
+// وجلب صورة حقيقية من مصادرها (أو من بيانات لقب موثق) إن كانت بلا صورة.
+// أي فشل يترك البطاقة كما هي ولا يكسر القائمة.
+async function refreshPendingCharacter({ store, wiki }, character) {
+  try {
+    const fetchFn = (wiki && wiki.fetch) || fetch;
+    let sources = await cleanSources(fetchFn, character.sources || []);
+    let photoUrl = character.photoUrl || null;
+
+    // لقب مقتبس في الاسم (أسامة أشرف «سولجا») قد له بيانات موثقة أحدث
+    const alias = String(character.name || '').match(/«([^»]+)»/)?.[1];
+    if (alias && wiki && (!photoUrl || sources.length < (character.sources || []).length)) {
+      const known = await wiki.lookup(alias).catch(() => null);
+      if (known && normalizeName(known.title) === normalizeName(character.name)) {
+        if (!photoUrl && known.photoUrl) photoUrl = known.photoUrl;
+        sources = await cleanSources(fetchFn, dedupeSources([...sources, ...(known.sources || [])]));
+      }
+    }
+    if (!photoUrl && sources.length) {
+      photoUrl = await findPhotoFromSources(fetchFn, sources);
+    }
+
+    const patch = {};
+    if (photoUrl && photoUrl !== character.photoUrl) patch.photoUrl = photoUrl;
+    if (JSON.stringify(sources) !== JSON.stringify(character.sources || [])) patch.sources = sources;
+    if (!Object.keys(patch).length) return character;
+    return (await store.updateCharacter(character.slug, patch)) || { ...character, ...patch };
+  } catch { return character; }
+}
+
+module.exports = { learnCharacter, heuristicExtract, validateExtract, findExisting, nameVariants,
+  refreshPendingCharacter };

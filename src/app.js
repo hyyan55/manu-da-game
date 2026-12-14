@@ -4,7 +4,8 @@ const crypto = require('node:crypto');
 const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
-const { learnCharacter } = require('./learn');
+const { learnCharacter, refreshPendingCharacter } = require('./learn');
+const { sourceLabel } = require('./sources');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -246,7 +247,16 @@ function createApp({ store, gemini, wiki }) {
     res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
   });
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
-    try { res.json({ pending: await store.listCharacters('pending') }); } catch (e) { next(e); }
+    try {
+      // عند فتح الأدمن: تنظيف المصادر الميتة وجلب صورة للمنتظرين بلا صورة
+      const pending = [];
+      for (const c of await store.listCharacters('pending')) {
+        const fresh = await refreshPendingCharacter({ store, wiki }, c);
+        pending.push({ ...fresh,
+          sources: (fresh.sources || []).map((url) => ({ url, label: sourceLabel(url) })) });
+      }
+      res.json({ pending });
+    } catch (e) { next(e); }
   });
   app.post('/api/admin/characters/:slug/approve', adminAuth, async (req, res, next) => {
     try {

@@ -120,11 +120,12 @@ class PgStore {
   }
   async updateCharacter(slug, patch) {
     const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
-      region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name' };
+      region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name',
+      sources: 'sources', summary: 'summary', confidence: 'confidence' };
     const sets = [], vals = [];
     for (const [k, col] of Object.entries(allowed)) {
       if (patch[k] !== undefined) {
-        vals.push(k === 'traits' ? JSON.stringify(patch[k]) : patch[k]);
+        vals.push(['traits', 'sources'].includes(k) ? JSON.stringify(patch[k]) : patch[k]);
         sets.push(`${col}=$${vals.length}`);
       }
     }

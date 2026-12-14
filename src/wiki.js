@@ -1,19 +1,22 @@
 'use strict';
 // بحث ويكيبيديا العربية ثم الإنجليزية + ويكيداتا للصورة عند غيابها.
 const { normalizeName } = require('./normalize');
+const { cleanSources, findPhotoFromSources, verifyUrl } = require('./sources');
 
 // ألقاب سودانية موثقة بمصادر عربية لا صفحة ويكيبيديا لها بعد — تُفضَّل على أي مطابقة أجنبية بنفس اللقب
 const KNOWN_SUDANESE = {
   [normalizeName('سولجا')]: {
     title: 'أسامة أشرف «سولجا»',
     extract: 'سولجا واسمه الحقيقي أسامة أشرف هو رابر سوداني، بدأ رحلته مع الراب في الخرطوم، ويغني باللهجة السودانية ويمزج الإيقاعات السودانية بالراب الحديث، واشتهر عبر السوشيال ميديا.',
-    photoUrl: null,
+    // صورة معنونة «الفنان السوداني سولجا» في مقال العربية نفسه
+    photoUrl: 'https://vid.alarabiya.net/images/2020/08/10/43ea2a17-7f66-4b01-bb9c-d6cca9af162a/43ea2a17-7f66-4b01-bb9c-d6cca9af162a.jpg',
     categories: ['تصنيف:مغنو راب سودانيون'],
     qid: null,
-    url: 'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A7%D9%84%D9%89-%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
+    url: 'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
     sources: [
-      'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A7%D9%84%D9%89-%D8%A7%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
-      'https://www.billboardarabia.com/%D9%85%D9%88%D8%B3%D9%8A%D9%82%D9%89/%D9%87%D9%8A%D8%A8-%D9%87%D9%88%D8%A8-%D8%B9%D8%B1%D8%A8%D9%8A/%D8%A3%D8%B5%D9%88%D8%A7%D8%AA-%D9%81%D8%B1%D9%8A%D8%B4-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8%D8%B1-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B1%D8%AD%D9%84%D8%AA%D9%87-%D8%A5%D9%84%D9%89-%D8%AC%D8%B0%D9%88%D8%B1%D9%87-307',
+      'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
+      'https://www.billboardarabia.com/artist-details/%D8%B3%D9%88%D9%84%D8%AC%D8%A7',
+      'https://www.thenationalnews.com/arts-culture/music-stage/2025/11/30/rapper-soulja-on-why-sudans-rhythms-could-shape-the-next-global-club-sound/',
     ],
     titleScore: 1,
   },
@@ -104,11 +107,29 @@ class Wiki {
     } catch { return { citizenship: null, photoUrl: null }; }
   }
 
+  // مصادر شغالة فقط وصورة حقيقية: تنظيف الروابط الميتة/المكررة،
+  // وعند غياب صورة ويكيبيديا بحث og:image في صفحات المصادر الموثقة نفسها
+  async enrich(page) {
+    const rawSources = page.sources && page.sources.length ? page.sources : [page.url];
+    page.sources = await cleanSources(this.fetch, rawSources);
+    if (!page.sources.length && page.url) page.sources = [page.url];
+    if (page.photoUrl && !(await verifyUrl(this.fetch, page.photoUrl, { image: true }))) {
+      page.photoUrl = null; // رابط صورة ميت لا يُحفظ
+    }
+    if (!page.photoUrl) {
+      page.photoUrl = await findPhotoFromSources(this.fetch, page.sources);
+    }
+    return page;
+  }
+
   // سودانيون فقط: بحث بسياق سوداني أيضاً، وكل مرشح يُتحقق من سودانيته قبل قبوله،
   // وتُفضَّل النتيجة السودانية عند تعدد المطابقات. لا نتيجة سودانية موثقة = null.
   async lookup(name) {
     const known = KNOWN_SUDANESE[normalizeName(name)];
-    if (known) return { ...known, confidence: 0.95, sudanese: true, evidence: 'curated' };
+    if (known) {
+      return this.enrich({ ...known, sources: [...known.sources],
+        confidence: 0.95, sudanese: true, evidence: 'curated' });
+    }
 
     const plans = [
       [this.arBase, name], [this.arBase, name + ' سوداني'],
@@ -140,7 +161,7 @@ class Wiki {
     }
     if (!verified.length) return null;
     verified.sort((a, b) => b.confidence - a.confidence);
-    return verified[0];
+    return this.enrich(verified[0]);
   }
 }
 
