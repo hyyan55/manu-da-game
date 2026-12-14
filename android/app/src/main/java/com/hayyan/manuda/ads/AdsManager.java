@@ -37,11 +37,14 @@ public final class AdsManager {
 
     public static final String PREFS = "ads_diag";
     public static final String KEY_LAST_ERROR = "last_ad_error";
+    public static final String KEY_STARTIO = "startio_status";
+    public static final String KEY_ADSTERRA = "adsterra_status";
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ViewGroup bannerContainer;
     private boolean bannerLoaded;
     private boolean adsterraBannerShown;
+    private boolean bannerRequestInFlight;
     private StartAppAd interstitial;
     private boolean interstitialReady;
     private long lastInterstitialShownAt;
@@ -86,6 +89,9 @@ public final class AdsManager {
     public void attachBanner(ViewGroup container) {
         if (container == null) return;
         bannerContainer = container;
+        // بانر Adsterra يظهر فوراً أسفل الشاشة دون انتظار Start.io،
+        // فمخزونها عند المستخدم صفر (204) ولا معنى لحجب البديل.
+        showAdsterraBannerFallback();
         initSdk(activity);
         whenReady(() -> activity.runOnUiThread(() -> {
             if (!destroyed && !activity.isFinishing()) {
@@ -101,27 +107,29 @@ public final class AdsManager {
     }
 
     private void loadBanner() {
-        if (destroyed || bannerLoaded || bannerContainer == null) return;
+        if (destroyed || bannerLoaded || bannerRequestInFlight || bannerContainer == null) return;
+        bannerRequestInFlight = true;
         Log.i(TAG, "requesting banner");
         new BannerRequest(activity.getApplicationContext())
                 .setAdFormat(BannerFormat.BANNER)
                 .setAdPreferences(new AdPreferences())
                 .load((creator, error) -> activity.runOnUiThread(() -> {
+                    bannerRequestInFlight = false;
                     if (destroyed || activity.isFinishing()) return;
                     if (creator != null) {
                         View adView = creator.create(activity.getApplicationContext(),
                                 new BannerListener() {
                                     @Override public void onReceiveAd(View banner) {
                                         Log.i(TAG, "banner onReceiveAd");
-                                        saveDiag("banner received");
+                                        saveStartIoDiag("banner received");
                                     }
                                     @Override public void onFailedToReceiveAd(View banner) {
                                         Log.e(TAG, "banner onFailedToReceiveAd");
-                                        saveDiag("banner view failed to receive");
+                                        saveStartIoDiag("banner view failed to receive");
                                     }
                                     @Override public void onImpression(View banner) {
                                         Log.i(TAG, "banner impression");
-                                        saveDiag("banner impression");
+                                        saveStartIoDiag("banner impression");
                                     }
                                     @Override public void onClick(View banner) {
                                         Log.i(TAG, "banner click");
@@ -137,7 +145,7 @@ public final class AdsManager {
                         Log.i(TAG, "banner loaded");
                     } else {
                         Log.e(TAG, "banner request failed: " + error + ", retrying");
-                        saveDiag("banner request failed: " + error);
+                        saveStartIoDiag("banner request failed: " + error);
                         showAdsterraBannerFallback();
                         handler.postDelayed(this::loadBanner, BANNER_RETRY_MS);
                     }
@@ -146,10 +154,12 @@ public final class AdsManager {
 
     private void showAdsterraBannerFallback() {
         if (destroyed || bannerLoaded || adsterraBannerShown || bannerContainer == null) return;
-        if (AdsterraAds.showBanner(activity, bannerContainer)) {
+        if (AdsterraAds.showBanner(activity, bannerContainer, this::saveAdsterraDiag)) {
             adsterraBannerShown = true;
-            Log.i(TAG, "Adsterra fallback banner shown");
-            saveDiag("Adsterra fallback banner shown");
+            Log.i(TAG, "Adsterra banner shown immediately");
+            saveAdsterraDiag("Adsterra banner shown immediately");
+        } else {
+            saveAdsterraDiag("Adsterra banner could not be shown");
         }
     }
 
@@ -164,7 +174,7 @@ public final class AdsManager {
             @Override public void onFailedToReceiveAd(Ad ad) {
                 String msg = ad != null ? ad.getErrorMessage() : "null ad";
                 Log.e(TAG, "interstitial failed: " + msg);
-                saveDiag("interstitial failed: " + msg);
+                saveStartIoDiag("interstitial failed: " + msg);
                 interstitialReady = false;
                 interstitial = null;
                 handler.postDelayed(AdsManager.this::preloadInterstitial, BANNER_RETRY_MS);
@@ -184,18 +194,28 @@ public final class AdsManager {
         } else if (AdsterraAds.showInterstitial(activity)) {
             lastInterstitialShownAt = now;
             Log.i(TAG, "Adsterra fallback interstitial shown");
-            saveDiag("Adsterra fallback interstitial shown");
+            saveAdsterraDiag("Adsterra fallback interstitial shown");
             preloadInterstitial();
         } else {
             preloadInterstitial();
         }
     }
 
-    private void saveDiag(String message) {
+    private void saveStartIoDiag(String message) { saveDiag(KEY_STARTIO, "Start.io: " + message); }
+    private void saveAdsterraDiag(String message) { saveDiag(KEY_ADSTERRA, message); }
+
+    private void saveDiag(String key, String message) {
         try {
-            activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(KEY_LAST_ERROR,
-                            new java.util.Date() + " — " + message)
+            android.content.SharedPreferences prefs =
+                    activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String stamped = new java.util.Date() + " — " + message;
+            String startio = KEY_STARTIO.equals(key) ? stamped
+                    : prefs.getString(KEY_STARTIO, "Start.io: لا تشخيص بعد");
+            String adsterra = KEY_ADSTERRA.equals(key) ? stamped
+                    : prefs.getString(KEY_ADSTERRA, "Adsterra: لا تشخيص بعد");
+            prefs.edit()
+                    .putString(key, stamped)
+                    .putString(KEY_LAST_ERROR, adsterra + "\n" + startio)
                     .apply();
         } catch (Throwable ignored) {}
     }

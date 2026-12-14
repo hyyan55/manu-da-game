@@ -61,7 +61,9 @@ test('banner below game, privacy mentions ads, webview confined to Adsterra fall
   assert.match(config, /06a431be6580740ef4e1838a75c60cb0/);
   assert.match(config, /araplhn\.org\/4\/ba331b8e85d97e149756c98b2c1847da/);
   const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
-  assert.match(ads, /showAdsterraBannerFallback\(\)/);
+  assert.match(ads, /showAdsterraBannerFallback\(\);[\s\S]*?initSdk\(activity\);/);
+  assert.match(ads, /KEY_ADSTERRA/);
+  assert.match(read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java'), /setDomStorageEnabled\(true\)/);
   assert.match(ads, /AdsterraAds\.showInterstitial\(activity\)/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /Adsterra/);
 });
