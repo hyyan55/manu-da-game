@@ -1,0 +1,170 @@
+'use strict';
+// طبقة بيانات موحدة: Postgres عند وجود DATABASE_URL (إنتاج Render+Supabase)،
+// وملف JSON محلي عند غيابه (تطوير واختبار بلا خادم قاعدة بيانات).
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { normalizeName } = require('./normalize');
+
+function toCharacter(row) {
+  if (!row) return null;
+  return {
+    slug: row.slug, name: row.name, field: row.field,
+    male: !!row.male, alive: !!row.alive, era: row.era, region: row.region,
+    traits: row.traits || [], sig: row.sig || null,
+    photoUrl: row.photo_url ?? row.photoUrl ?? null,
+    status: row.status, source: row.source,
+    sources: row.sources || [], confidence: row.confidence ?? null,
+    summary: row.summary || null,
+  };
+}
+
+class FileStore {
+  constructor(file) {
+    this.file = file || process.env.LOCAL_DB_FILE ||
+      path.join(__dirname, '..', 'data', 'local-db.json');
+    this.data = { characters: [], sessions: [] };
+  }
+  async init(seed) {
+    if (fs.existsSync(this.file)) {
+      try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* ابدأ فارغاً */ }
+    }
+    for (const c of seed) {
+      const i = this.data.characters.findIndex((x) => x.slug === c.slug);
+      const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
+      if (i >= 0) { if (this.data.characters[i].source === 'seed') this.data.characters[i] = { ...this.data.characters[i], ...row }; }
+      else this.data.characters.push(row);
+    }
+    this.save();
+  }
+  save() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.writeFileSync(this.file, JSON.stringify(this.data));
+  }
+  async listCharacters(status) {
+    return this.data.characters.filter((c) => !status || c.status === status).map(toCharacter);
+  }
+  async findByNormalized(norm) {
+    return toCharacter(this.data.characters.find((c) => normalizeName(c.name) === norm));
+  }
+  async insertCharacter(c) {
+    const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
+    this.data.characters.push(row); this.save();
+    return toCharacter(row);
+  }
+  async updateCharacter(slug, patch) {
+    const row = this.data.characters.find((c) => c.slug === slug);
+    if (!row) return null;
+    Object.assign(row, patch);
+    if (patch.photoUrl !== undefined) row.photo_url = patch.photoUrl;
+    this.save();
+    return toCharacter(row);
+  }
+  async createSession(state) {
+    const s = { id: crypto.randomUUID(), state, status: 'playing', announced_slug: null };
+    this.data.sessions.push(s); this.save();
+    return s;
+  }
+  async getSession(id) { return this.data.sessions.find((s) => s.id === id) || null; }
+  async updateSession(id, patch) {
+    const s = this.data.sessions.find((x) => x.id === id);
+    if (!s) return null;
+    Object.assign(s, patch); this.save();
+    return s;
+  }
+  async close() {}
+}
+
+class PgStore {
+  constructor(url) {
+    const { Pool } = require('pg');
+    this.pool = new Pool({
+      connectionString: url,
+      ssl: /supabase|render/.test(url) ? { rejectUnauthorized: false } : undefined,
+    });
+  }
+  async init(seed) {
+    const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+    await this.pool.query(schema);
+    for (const c of seed) {
+      await this.pool.query(
+        `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,status,source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'approved','seed')
+         ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, field=EXCLUDED.field, male=EXCLUDED.male,
+           alive=EXCLUDED.alive, era=EXCLUDED.era, region=EXCLUDED.region, traits=EXCLUDED.traits,
+           sig=EXCLUDED.sig, photo_url=EXCLUDED.photo_url, updated_at=now()
+         WHERE characters.source='seed'`,
+        [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
+         JSON.stringify(c.traits), c.sig, c.photoUrl]);
+    }
+  }
+  async listCharacters(status) {
+    const q = status ? 'SELECT * FROM characters WHERE status=$1 ORDER BY name' : 'SELECT * FROM characters ORDER BY name';
+    const { rows } = await this.pool.query(q, status ? [status] : []);
+    return rows.map(toCharacter);
+  }
+  async findByNormalized(norm) {
+    const { rows } = await this.pool.query('SELECT * FROM characters WHERE normalized_name=$1 LIMIT 1', [norm]);
+    return toCharacter(rows[0]);
+  }
+  async insertCharacter(c) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,status,source,sources,confidence,summary)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+      [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
+       JSON.stringify(c.traits || []), c.sig || null, c.photoUrl || null, c.status || 'pending',
+       c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null]);
+    return toCharacter(rows[0]);
+  }
+  async updateCharacter(slug, patch) {
+    const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
+      region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name' };
+    const sets = [], vals = [];
+    for (const [k, col] of Object.entries(allowed)) {
+      if (patch[k] !== undefined) {
+        vals.push(k === 'traits' ? JSON.stringify(patch[k]) : patch[k]);
+        sets.push(`${col}=$${vals.length}`);
+      }
+    }
+    if (!sets.length) return null;
+    vals.push(slug);
+    const { rows } = await this.pool.query(
+      `UPDATE characters SET ${sets.join(',')}, updated_at=now() WHERE slug=$${vals.length} RETURNING *`, vals);
+    return toCharacter(rows[0]);
+  }
+  async createSession(state) {
+    const id = crypto.randomUUID();
+    await this.pool.query('INSERT INTO sessions (id,state) VALUES ($1,$2)', [id, JSON.stringify(state)]);
+    return { id, state, status: 'playing', announced_slug: null };
+  }
+  async getSession(id) {
+    const { rows } = await this.pool.query('SELECT * FROM sessions WHERE id=$1', [id]);
+    return rows[0] || null;
+  }
+  async updateSession(id, patch) {
+    const sets = [], vals = [];
+    if (patch.state !== undefined) { vals.push(JSON.stringify(patch.state)); sets.push(`state=$${vals.length}`); }
+    if (patch.status !== undefined) { vals.push(patch.status); sets.push(`status=$${vals.length}`); }
+    if (patch.announced_slug !== undefined) { vals.push(patch.announced_slug); sets.push(`announced_slug=$${vals.length}`); }
+    if (!sets.length) return null;
+    vals.push(id);
+    const { rows } = await this.pool.query(
+      `UPDATE sessions SET ${sets.join(',')}, updated_at=now() WHERE id=$${vals.length} RETURNING *`, vals);
+    // سجل إجابات منفصل للتحليل
+    if (patch.state && Array.isArray(patch.state.answers)) {
+      await this.pool.query('DELETE FROM answers WHERE session_id=$1', [id]);
+      for (const a of patch.state.answers) {
+        await this.pool.query('INSERT INTO answers (session_id,question_id,answer) VALUES ($1,$2,$3)',
+          [id, a.questionId, a.answer]);
+      }
+    }
+    return rows[0] || null;
+  }
+  async close() { await this.pool.end(); }
+}
+
+function createStore() {
+  return process.env.DATABASE_URL ? new PgStore(process.env.DATABASE_URL) : new FileStore();
+}
+
+module.exports = { createStore, FileStore, PgStore, toCharacter };

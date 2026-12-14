@@ -1,0 +1,75 @@
+'use strict';
+// عميل Gemini: مفاتيح من البيئة فقط (GEMINI_API_KEY أو GEMINI_API_KEY_1..N) مع تدوير عند الحصة.
+// كل دالة تعيد null عند غياب المفتاح أو أي فشل، فيعمل البديل الحتمي.
+function collectKeys(env = process.env) {
+  const keys = [];
+  if (env.GEMINI_API_KEY) keys.push(env.GEMINI_API_KEY);
+  for (let i = 1; i <= 20; i++) if (env['GEMINI_API_KEY_' + i]) keys.push(env['GEMINI_API_KEY_' + i]);
+  return keys;
+}
+
+class Gemini {
+  constructor(env = process.env, fetchFn = fetch) {
+    this.keys = collectKeys(env);
+    this.model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+    this.base = env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
+    this.fetch = fetchFn;
+    this.cursor = 0;
+  }
+  get available() { return this.keys.length > 0; }
+
+  async generateJson(prompt) {
+    if (!this.available) return null;
+    for (let attempt = 0; attempt < this.keys.length; attempt++) {
+      const key = this.keys[(this.cursor + attempt) % this.keys.length];
+      try {
+        const res = await this.fetch(
+          `${this.base}/v1beta/models/${this.model}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+        if (res.status === 429 || res.status === 503) continue; // جرّب المفتاح التالي
+        if (!res.ok) return null;
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
+        if (!text) return null;
+        this.cursor = (this.cursor + attempt + 1) % this.keys.length;
+        return JSON.parse(text);
+      } catch { /* شبكة/مهلة: جرّب التالي أو عد للبديل */ }
+    }
+    return null;
+  }
+
+  // اختيار السؤال التالي من مرشحين يولّدهم المحرك الحتمي + صياغة طبيعية.
+  // لا يستطيع الذكاء اختراع سؤال أو مرشح خارج القائمة: يُتحقق من المعرف برمجياً.
+  async chooseQuestion(candidates, answersSummary) {
+    if (!this.available || candidates.length < 2) return null;
+    const list = candidates.map((q, i) => `${i}: ${q.text}`).join('\n');
+    const out = await this.generateJson(
+      `أنت محقق في لعبة تخمين شخصيات سودانية. إجابات اللاعب حتى الآن: ${answersSummary || 'لا شيء بعد'}.\n` +
+      `اختر السؤال الأنسب تالياً من القائمة فقط، وأعد صياغته بلهجة سودانية طبيعية قصيرة دون تغيير معناه ودون تلميح لاسم أي شخصية.\n` +
+      `الأسئلة:\n${list}\nأعد JSON فقط: {"index": رقم, "text": "الصياغة"}`);
+    if (!out || !Number.isInteger(out.index) || !candidates[out.index]) return null;
+    const text = typeof out.text === 'string' && out.text.length >= 5 && out.text.length <= 120
+      ? out.text : candidates[out.index].text;
+    return { question: candidates[out.index], text };
+  }
+
+  // استخراج صفات شخصية جديدة من نص ويكيبيديا بصيغة صارمة تُتحقق لاحقاً في learn.js
+  async extractCharacter(name, wikiText, fields, traitKeys) {
+    if (!this.available) return null;
+    return this.generateJson(
+      `استخرج بيانات الشخصية السودانية «${name}» من النص التالي فقط، دون اختراع أي معلومة غير موجودة.\n` +
+      `النص: ${String(wikiText).slice(0, 4000)}\n` +
+      `المجال واحد من: ${fields.join(', ')}\nالصفات المسموحة فقط: ${traitKeys.join(', ')}\n` +
+      `أعد JSON فقط بالصيغة: {"field":"...","male":true,"alive":true,"era":"old|mid|new","region":"north|central|east|west|south|unknown","traits":["..."],"sig":"سؤال مميز واحد بنعم/لا عن حقيقة مشهورة أو null","isSudaneseFamous":true}`);
+  }
+}
+
+module.exports = { Gemini, collectKeys };

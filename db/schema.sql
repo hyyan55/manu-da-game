@@ -1,0 +1,42 @@
+-- مخطط قاعدة بيانات «منو ده؟» — Postgres (Supabase)
+CREATE TABLE IF NOT EXISTS characters (
+  id SERIAL PRIMARY KEY,
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  normalized_name TEXT NOT NULL,
+  field TEXT NOT NULL,
+  male BOOLEAN NOT NULL DEFAULT TRUE,
+  alive BOOLEAN NOT NULL DEFAULT TRUE,
+  era TEXT NOT NULL DEFAULT 'new',
+  region TEXT NOT NULL DEFAULT 'unknown',
+  traits JSONB NOT NULL DEFAULT '[]',
+  sig TEXT,
+  photo_url TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', -- approved | pending | rejected
+  source TEXT NOT NULL DEFAULT 'seed',    -- seed | learned
+  sources JSONB NOT NULL DEFAULT '[]',
+  confidence REAL,
+  summary TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_characters_status ON characters(status);
+CREATE INDEX IF NOT EXISTS idx_characters_normalized ON characters(normalized_name);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id UUID PRIMARY KEY,
+  state JSONB NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'playing', -- playing | announced | gave_up
+  announced_slug TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS answers (
+  id SERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  question_id TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_answers_session ON answers(session_id);

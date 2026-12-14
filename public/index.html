@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منو ده؟ — لعبة تخمين الشخصيات السودانية</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="card">
+  <h1>منو ده؟</h1>
+  <div class="sage" aria-hidden="true">
+    <svg viewBox="0 0 200 220" role="img">
+      <ellipse cx="100" cy="205" rx="62" ry="10" fill="rgba(0,0,0,.15)"/>
+      <path d="M55 205 L68 118 Q100 104 132 118 L145 205 Z" fill="#f4efe4" stroke="#c9bfa5" stroke-width="3"/>
+      <path d="M100 112 L100 205" stroke="#c9bfa5" stroke-width="3"/>
+      <circle cx="100" cy="78" r="34" fill="#8a5a3b"/>
+      <path d="M62 70 Q64 34 100 32 Q136 34 138 70 Q118 56 100 58 Q82 56 62 70Z" fill="#ffffff" stroke="#d8d2c2" stroke-width="3"/>
+      <path d="M138 62 Q150 96 140 122 L126 118 Q132 92 128 66Z" fill="#ffffff" stroke="#d8d2c2" stroke-width="3"/>
+      <circle cx="88" cy="80" r="4" fill="#241a12"/>
+      <circle cx="112" cy="80" r="4" fill="#241a12"/>
+      <path id="mouth" d="M88 98 Q100 106 112 98" fill="none" stroke="#241a12" stroke-width="3" stroke-linecap="round"/>
+      <path d="M78 108 Q100 122 122 108 L118 128 Q100 138 82 128Z" fill="#3a2c20"/>
+    </svg>
+  </div>
+
+  <section id="screen-start">
+    <p class="lead">فكّر في شخصية سودانية مشهورة، وأنا حأخمّنها بأسئلة بسيطة.</p>
+    <button id="btn-start" class="primary">ابدأ اللعب</button>
+  </section>
+
+  <section id="screen-question" hidden>
+    <p class="qnum" id="qnum"></p>
+    <p class="question" id="question"></p>
+    <div class="answers">
+      <button data-answer="yes" class="primary">نعم</button>
+      <button data-answer="probably_yes">غالباً نعم</button>
+      <button data-answer="dont_know">ما عارف</button>
+      <button data-answer="probably_no">غالباً لا</button>
+      <button data-answer="no">لا</button>
+    </div>
+    <div class="row">
+      <button id="btn-undo" class="ghost">تراجع</button>
+      <button id="btn-restart" class="ghost">لعبة جديدة</button>
+    </div>
+  </section>
+
+  <section id="screen-announce" hidden>
+    <img id="announce-photo" class="photo" alt="">
+    <p class="announce" id="announce-text"></p>
+    <p class="field" id="announce-field"></p>
+    <button id="btn-again" class="primary">العب تاني</button>
+  </section>
+
+  <section id="screen-giveup" hidden>
+    <p class="announce">غلبتني المرة دي</p>
+    <p class="lead">كانت منو؟ اكتب اسمها عشان أتعلمها.</p>
+    <input id="learn-name" type="text" maxlength="80" placeholder="اسم الشخصية" autocomplete="off">
+    <button id="btn-learn" class="primary">علّمني</button>
+    <p class="lead" id="learn-msg"></p>
+    <button id="btn-again2" class="ghost">العب تاني</button>
+  </section>
+
+  <p class="error" id="error" hidden></p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+'use strict';
+const path = require('node:path');
+const express = require('express');
+const engine = require('./engine');
+const { FIELDS } = require('./questions');
+const { learnCharacter } = require('./learn');
+
+const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
+
+function rateLimiter({ windowMs, max }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip;
+    const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) return res.status(429).json({ error: 'rate_limited' });
+    arr.push(now); hits.set(key, arr);
+    next();
+  };
+}
+
+function createApp({ store, gemini, wiki }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '32kb' }));
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+
+  const playLimit = rateLimiter({ windowMs: 60_000, max: 120 });
+  const learnLimit = rateLimiter({ windowMs: 3600_000, max: 10 });
+
+  async function approvedCharacters() {
+    return store.listCharacters('approved');
+  }
+
+  // خطوة تالية: المحرك يقرر، والذكاء يختار/يصيغ من المرشحين فقط عند توفره
+  async function advance(session) {
+    const characters = await approvedCharacters();
+    const state = session.state;
+    const step = engine.nextStep(characters, state);
+    if (step.type === 'announce') {
+      await store.updateSession(session.id, { state, status: 'announced', announced_slug: step.character.slug });
+      const c = step.character;
+      return {
+        type: 'announce',
+        message: `الشخصية هي ${c.name}`,
+        character: { name: c.name, field: FIELDS[c.field] || c.field, photoUrl: c.photoUrl || null },
+      };
+    }
+    if (step.type === 'give_up') {
+      await store.updateSession(session.id, { state, status: 'gave_up' });
+      return { type: 'give_up', message: 'غلبتني المرة دي' };
+    }
+    let question = step.question;
+    let text = question.text;
+    if (gemini && gemini.available && !step.question.id.startsWith('sig:')) {
+      const summary = state.answers.map((a) => `${a.questionId}=${a.answer}`).join(', ');
+      const picked = await gemini.chooseQuestion(step.candidates, summary);
+      if (picked) { question = picked.question; text = picked.text; }
+    }
+    state.pendingQuestionId = question.id;
+    state.pendingConfirmationFor = step.confirmation ? step.confirmationFor : null;
+    await store.updateSession(session.id, { state, status: 'playing' });
+    return { type: 'question', questionNumber: state.answers.length + 1, text };
+  }
+
+  app.get('/api/health', async (req, res) => {
+    const characters = await approvedCharacters();
+    res.json({ ok: true, characters: characters.length, ai: !!(gemini && gemini.available) });
+  });
+
+  app.post('/api/sessions', playLimit, async (req, res, next) => {
+    try {
+      const state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null };
+      const session = await store.createSession(state);
+      const step = await advance({ ...session, state });
+      res.json({ sessionId: session.id, ...step });
+    } catch (e) { next(e); }
+  });
+
+  app.post('/api/sessions/:id/answer', playLimit, async (req, res, next) => {
+    try {
+      const { answer } = req.body || {};
+      if (!ANSWERS.includes(answer)) return res.status(400).json({ error: 'invalid_answer' });
+      const session = await store.getSession(req.params.id);
+      if (!session || session.status !== 'playing' || !session.state.pendingQuestionId) {
+        return res.status(404).json({ error: 'session_not_playing' });
+      }
+      const characters = await approvedCharacters();
+      const state = engine.applyAnswer(
+        characters, session.state, session.state.pendingQuestionId, answer);
+      // نحفظ علامة التأكيد مع الإجابة لإعادة البناء عند التراجع
+      state.answers[state.answers.length - 1].confirmationFor =
+        session.state.pendingConfirmationFor || null;
+      const step = await advance({ ...session, state });
+      res.json({ sessionId: session.id, ...step });
+    } catch (e) { next(e); }
+  });
+
+  app.post('/api/sessions/:id/undo', playLimit, async (req, res, next) => {
+    try {
+      const session = await store.getSession(req.params.id);
+      if (!session || !session.state.answers.length) {
+        return res.status(404).json({ error: 'nothing_to_undo' });
+      }
+      const characters = await approvedCharacters();
+      let state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null };
+      for (const a of session.state.answers.slice(0, -1)) {
+        state.pendingConfirmationFor = a.confirmationFor || null;
+        state = engine.applyAnswer(characters, state, a.questionId, a.answer);
+        state.answers[state.answers.length - 1].confirmationFor = a.confirmationFor || null;
+      }
+      const step = await advance({ ...session, state });
+      res.json({ sessionId: session.id, ...step });
+    } catch (e) { next(e); }
+  });
+
+  // التعلم: اللاعب يكتب الاسم بعد «غلبتني» فيبحث النظام ويحفظ pending للمراجعة
+  app.post('/api/learn', learnLimit, async (req, res, next) => {
+    try {
+      const result = await learnCharacter({ store, wiki, gemini }, req.body?.name);
+      const messages = {
+        invalid_name: 'الاسم غير صالح',
+        already_known: 'الشخصية دي موجودة عندي أصلاً',
+        not_found: 'ما لقيت معلومات موثقة عن الاسم ده',
+        pending_review: 'شكراً! حأتعلم الشخصية دي وأضيفها بعد المراجعة',
+      };
+      res.json({ status: result.status, message: messages[result.status] });
+    } catch (e) { next(e); }
+  });
+
+  // ===== لوحة مراجعة المشرف =====
+  function adminAuth(req, res, next) {
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password) return res.status(503).json({ error: 'admin_disabled' });
+    const header = req.headers.authorization || '';
+    const [scheme, encoded] = header.split(' ');
+    if (scheme === 'Basic' && encoded) {
+      const [, pass] = Buffer.from(encoded, 'base64').toString().split(':');
+      if (pass === password) return next();
+    }
+    res.set('WWW-Authenticate', 'Basic realm="admin"');
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+
+  app.get('/admin', adminAuth, (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
+  });
+  app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
+    try { res.json({ pending: await store.listCharacters('pending') }); } catch (e) { next(e); }
+  });
+  app.post('/api/admin/characters/:slug/approve', adminAuth, async (req, res, next) => {
+    try {
+      const patch = { status: 'approved' };
+      const edit = req.body?.edit;
+      if (edit && typeof edit === 'object') {
+        for (const k of ['field', 'male', 'alive', 'era', 'region', 'traits', 'sig', 'photoUrl', 'name']) {
+          if (edit[k] !== undefined) patch[k] = edit[k];
+        }
+      }
+      const c = await store.updateCharacter(req.params.slug, patch);
+      if (!c) return res.status(404).json({ error: 'not_found' });
+      res.json({ ok: true, character: c });
+    } catch (e) { next(e); }
+  });
+  app.post('/api/admin/characters/:slug/reject', adminAuth, async (req, res, next) => {
+    try {
+      const c = await store.updateCharacter(req.params.slug, { status: 'rejected' });
+      if (!c) return res.status(404).json({ error: 'not_found' });
+      res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
+
+  app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(500).json({ error: 'server_error' });
+  });
+
+  return app;
+}
+
+module.exports = { createApp, rateLimiter };

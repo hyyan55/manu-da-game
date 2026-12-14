@@ -1,0 +1,21 @@
+{
+ "dependencies": {
+  "express": "^4.19.2",
+  "pg": "^8.12.0"
+ },
+ "description": "منو ده؟ — لعبة تخمين الشخصيات السودانية بسيرفر وقاعدة بيانات تتعلم وذكاء اصطناعي",
+ "engines": {
+  "node": ">=20"
+ },
+ "main": "src/server.js",
+ "name": "manu-da-game",
+ "scripts": {
+  "dev": "node --watch src/server.js",
+  "fetch-photos": "node scripts/fetch-photos.mjs && node scripts/fetch-photos-wikidata.mjs && node scripts/fetch-photos-en.mjs",
+  "seed": "node db/seed.js",
+  "simulate": "node scripts/simulate.mjs",
+  "start": "node src/server.js",
+  "test": "node --test test/*.test.js"
+ },
+ "version": "1.0.0"
+}
