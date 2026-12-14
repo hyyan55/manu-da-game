@@ -137,7 +137,6 @@ class PgStore {
   async init(seed) {
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     await this.pool.query(schema);
-    this.data.photos = this.data.photos || [];
     for (const c of seed) {
       await this.pool.query(
         `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,status,source)

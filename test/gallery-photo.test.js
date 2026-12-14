@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FileStore } = require('../src/store');
+const { FileStore, PgStore } = require('../src/store');
 const { createApp } = require('../src/app');
 const { characters } = require('../src/seed-data');
 const { Gemini } = require('../src/gemini');
@@ -120,4 +120,14 @@ test('واجهة الأدمن فيها زر المعرض وضغط قبل الإ�
   const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
   assert.match(schema, /CREATE TABLE IF NOT EXISTS character_photos/);
   assert.match(schema, /data BYTEA NOT NULL/);
+});
+
+test('تهيئة Postgres لا تسقط الخدمة عند البدء (انحدار نشر المعرض)', async () => {
+  const store = new PgStore('postgres://user:pass@ep-test.neon.tech/db');
+  const queries = [];
+  store.pool = { query: async (q) => { queries.push(q); return { rows: [] }; },
+    end: async () => {} };
+  await store.init([]);
+  assert.ok(queries[0].includes('character_photos'), 'جدول صور المعرض يُنشأ في Neon');
+  await store.close();
 });
