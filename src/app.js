@@ -244,7 +244,7 @@ function createApp({ store, gemini, wiki }) {
   });
 
   app.get('/admin', (req, res) => {
-    // بلا كاش: نسخة قديمة محفوظة على الهاتف أبقت JSON ظاهراً رغم الإصلاح
+    // بلا كاش: نسخة قديمة محفوظة على الهاتف أبقت واجهة قديمة ظاهرة رغم الإصلاح
     res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
   });

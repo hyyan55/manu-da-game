@@ -64,8 +64,8 @@ test('pinimgSmaller: originals وكبير فقط', () => {
   assert.strictEqual(pinimgSmaller('https://cdn.example/originals/a.jpg'), null);
 });
 
-// محاكاة DOM: رسم بطاقة الأدمن فعلياً وفحص أن JSON غير موجود قبل الضغط
-test('أدمن: JSON غير موجود في DOM بعد رسم البطاقة، ويظهر بالضغط فقط', async () => {
+// محاكاة DOM: رسم بطاقة الأدمن فعلياً وفحص غياب تعديل JSON نهائياً
+test('أدمن: لا زر ولا حاوية تعديل JSON بعد رسم البطاقة', async () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.html'), 'utf8');
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
   class Node {
@@ -121,13 +121,10 @@ test('أدمن: JSON غير موجود في DOM بعد رسم البطاقة، �
   await new Promise((r) => setTimeout(r, 30));
   const list = byId.list;
   assert.strictEqual(list.findAll('textarea').length, 0,
-    'لا textarea في DOM قبل ضغط زر JSON');
-  const toggle = list.findAll('button')
-    .find((b) => b.textContent.includes('تعديل متقدم'));
-  assert.ok(toggle, 'زر JSON موجود');
-  assert.ok(toggle.textContent.startsWith('▸'), 'الزر مغلق افتراضياً');
-  toggle.listeners.click();
-  assert.strictEqual(list.findAll('textarea').length, 1, 'يظهر بالضغط فقط');
-  toggle.listeners.click();
-  assert.strictEqual(list.findAll('textarea')[0].hidden, true, 'ويُطوى بالضغط ثانية');
+    'لا textarea في DOM أبداً');
+  assert.ok(!list.findAll('button')
+    .some((b) => b.textContent.includes('تعديل متقدم')),
+    'لا زر تعديل متقدم في البطاقة');
+  assert.ok(list.findAll('button')
+    .some((b) => b.textContent === 'اعتماد'), 'زر الاعتماد موجود');
 });

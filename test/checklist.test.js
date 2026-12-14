@@ -29,9 +29,10 @@ test('صور: عدة مرشحات وقص وجه وافتراضية عند الغ
   assert.ok(admin.includes('verify-photo'), 'رابط يدوي متحقق منه');
 });
 
-test('أدمن: JSON مطوي فعلاً وأزرار واضحة وبلا كاش', () => {
-  assert.ok(!admin.includes("el('details')"));
-  assert.ok(admin.includes('let area = null'), 'JSON لا يُنشأ إلا بالضغط');
+test('أدمن: لا تعديل JSON أبداً وأزرار واضحة وبلا كاش', () => {
+  assert.ok(!admin.includes('تعديل متقدم'), 'لا زر تعديل متقدم');
+  assert.ok(!admin.includes('json-toggle') && !admin.includes('textarea'),
+    'لا حاوية JSON في الصفحة ولا سكربتها');
   assert.ok(admin.includes('[hidden] { display: none !important; }'));
   assert.ok(server.includes("Cache-Control', 'no-store'"), 'صفحة الأدمن بلا كاش');
   assert.ok(admin.includes('اعتماد') && admin.includes('رفض'));

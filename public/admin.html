@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -59,13 +59,7 @@
     padding: 8px 11px; text-align: left; direction: ltr; }
   .manual-photo button { width: auto; flex: none; min-height: 42px; font-size: .86rem; padding: 7px 13px; }
   .photo-msg { font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 5px 0 0; }
-  /* طيّ JSON بزر صريح وحاوية hidden — لا details قد تفتحه نسخة كاش قديمة */
-  .json-toggle { width: auto; min-height: 0; border: none; background: none; box-shadow: none;
-    color: var(--ink-soft); font-size: .84rem; font-weight: 700; padding: 6px 0 2px; }
-  .json-toggle:hover { background: none; }
   [hidden] { display: none !important; }
-  textarea { width: 100%; font: inherit; font-size: .88rem; border: 2px solid var(--line);
-             border-radius: 12px; padding: 9px; direction: ltr; text-align: left; background: #fff; }
   .actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9px; margin-top: 10px;
     position: sticky; bottom: 6px; background: #fff; padding: 6px 0 2px; }
   .actions button { min-height: 48px; font-size: 1rem; padding: 9px 6px; white-space: nowrap; }
@@ -344,35 +338,12 @@ async function load() {
     item.appendChild(picker);
     markSelected();
 
-    // JSON لا يُنشأ في DOM أصلاً إلا بضغط المشرف على الزر، فيستحيل
-    // ظهوره مفتوحاً افتراضياً مهما كانت نسخة CSS/الكاش على الهاتف
-    const jsonToggle = el('button', 'json-toggle', '▸ تعديل متقدم (JSON)');
-    jsonToggle.type = 'button';
-    jsonToggle.setAttribute('aria-expanded', 'false');
-    let area = null;
-    jsonToggle.addEventListener('click', () => {
-      if (!area) {
-        area = el('textarea'); area.rows = 3;
-        area.placeholder = '{"traits":["nickname"]}';
-        jsonToggle.after(area);
-        jsonToggle.setAttribute('aria-expanded', 'true');
-        jsonToggle.textContent = '▾ تعديل متقدم (JSON)';
-        return;
-      }
-      area.hidden = !area.hidden;
-      jsonToggle.setAttribute('aria-expanded', String(!area.hidden));
-      jsonToggle.textContent = (area.hidden ? '▸' : '▾') + ' تعديل متقدم (JSON)';
-    });
-    item.appendChild(jsonToggle);
-
     const actions = el('div', 'actions');
     const approve = el('button', 'primary', 'اعتماد');
     const reject = el('button', 'reject', 'رفض');
     approve.addEventListener('click', async () => {
-      let edit = {};
-      const raw = area ? area.value.trim() : '';
-      if (raw) { try { edit = JSON.parse(raw); } catch { alert('JSON غير صالح'); return; } }
-      if (selectedPhoto) edit.photoUrl = selectedPhoto;
+      // الاعتماد يرسل الصورة المختارة فقط، والصفات المحفوظة تبقى كما هي
+      const edit = selectedPhoto ? { photoUrl: selectedPhoto } : {};
       approve.disabled = reject.disabled = true;
       const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
