@@ -158,7 +158,7 @@ test('تحديث المنتظر عند فتح الأدمن: صورة سولجا 
 
 test('أدمن مضغوط: عنوان سطر واحد ووصف سطرين وبلا تعديل JSON', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.html'), 'utf8');
-  assert.ok(html.includes('<h1>مراجعة المتعلمة</h1>'));
+  assert.ok(html.includes('<h1>لوحة المشرف</h1>'));
   assert.ok(/white-space:\s*nowrap/.test(html), 'العنوان لا يلتف');
   assert.ok(html.includes('-webkit-line-clamp: 2'), 'الوصف سطران');
   assert.ok(html.includes('المزيد'));

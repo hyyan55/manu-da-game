@@ -225,7 +225,10 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     return { status: 'invalid_name' };
   }
   const existing = await findExisting(store, name);
-  if (existing) return { status: 'already_known', character: existing };
+  if (existing) {
+    await store.recordCharacterEvent?.(existing.slug, 'searched').catch(() => {});
+    return { status: 'already_known', character: existing };
+  }
 
   const found = await wiki.lookup(name);
   // سودانيون فقط: أي نتيجة غير موثقة السودانية تُرفض ولا تدخل الانتظار أبداً
@@ -235,7 +238,10 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
   // الاسم الصحيح من عنوان الصفحة الموثقة، مع منع تكراره أيضاً
   const correctName = found.title;
   const existingByTitle = await findExisting(store, correctName);
-  if (existingByTitle) return { status: 'already_known', character: existingByTitle };
+  if (existingByTitle) {
+    await store.recordCharacterEvent?.(existingByTitle.slug, 'searched').catch(() => {});
+    return { status: 'already_known', character: existingByTitle };
+  }
 
   // استخراج غني من ثلاث طبقات موثقة تندمج: Gemini + قواعد نصية + حقائق ويكيداتا
   const heuristic = validateExtract(heuristicExtract(found.extract));
@@ -280,6 +286,7 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     sources: found.sources && found.sources.length ? found.sources : [found.url],
     confidence: found.confidence,
     summary: found.extract.slice(0, 500),
+    stats: { searches: 1, lastSearchedAt: new Date().toISOString() },
   });
   return { status: 'pending_review', character };
 }

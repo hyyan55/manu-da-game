@@ -6,6 +6,7 @@ const engine = require('./engine');
 const { FIELDS } = require('./questions');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
 const { sourceLabels, verifyPhoto, resolvePhotoLink } = require('./sources');
+const { notifyPendingCharacter, handleTelegramUpdate } = require('./telegram');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -21,7 +22,7 @@ function rateLimiter({ windowMs, max }) {
   };
 }
 
-function createApp({ store, gemini, wiki }) {
+function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -55,6 +56,8 @@ function createApp({ store, gemini, wiki }) {
     const step = engine.nextStep(characters, state);
     if (step.type === 'announce') {
       await store.updateSession(session.id, { state, status: 'announced', announced_slug: step.character.slug });
+      // إحصاء آخر إعلان دون إبطاء الضغطة
+      store.recordCharacterEvent?.(step.character.slug, 'announced')?.catch(() => {});
       const c = step.character;
       return {
         type: 'announce',
@@ -148,6 +151,8 @@ function createApp({ store, gemini, wiki }) {
         return res.status(404).json({ error: 'no_announcement' });
       }
       await store.updateSession(session.id, { status: 'finished' });
+      if (session.announced_slug)
+        await store.recordCharacterEvent?.(session.announced_slug, 'correct').catch(() => {});
       res.json({ ok: true, type: 'confirmed' });
     } catch (e) { next(e); }
   });
@@ -160,6 +165,7 @@ function createApp({ store, gemini, wiki }) {
       if (session.status !== 'announced' || !session.announced_slug) {
         return res.status(404).json({ error: 'no_announcement' });
       }
+      await store.recordCharacterEvent?.(session.announced_slug, 'wrong').catch(() => {});
       const state = engine.rejectAnnouncement(session.state, session.announced_slug);
       const step = await advance({ ...session, state });
       res.json({ sessionId: session.id, continued: true, ...step });
@@ -170,6 +176,12 @@ function createApp({ store, gemini, wiki }) {
   app.post('/api/learn', learnLimit, async (req, res, next) => {
     try {
       const result = await learnCharacter({ store, wiki, gemini }, req.body?.name);
+      if (result.status === 'pending_review' && result.character) {
+        // إشعار تيليجرام لمعرّف المشرف وحده؛ فشله لا يكسر التعلم
+        const adminUrl = (process.env.PUBLIC_URL ||
+          `${req.protocol}://${req.get('host')}`) + '/admin';
+        await notify({ character: result.character, adminUrl }).catch(() => {});
+      }
       const messages = {
         invalid_name: 'الاسم غير صالح',
         already_known: result.character
@@ -180,6 +192,17 @@ function createApp({ store, gemini, wiki }) {
       };
       res.json({ status: result.status, message: messages[result.status] });
     } catch (e) { next(e); }
+  });
+
+  // ويبهوك تيليجرام اختياري: لا يعمل إلا بسر مضبوط، وأي تحديث من غير
+  // معرّف المشرف الوحيد (TELEGRAM_CHAT_ID) يُتجاهل تماماً
+  app.post('/api/telegram/webhook', async (req, res) => {
+    const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!secret || req.get('x-telegram-bot-api-secret-token') !== secret) {
+      return res.status(404).json({ error: 'not_found' });
+    }
+    await handleTelegramUpdate(req.body).catch(() => {});
+    res.json({ ok: true });
   });
 
   // ===== لوحة مراجعة المشرف: دخول داخل الموقع بجلسة موقعة، بلا Basic Auth =====
@@ -268,20 +291,31 @@ function createApp({ store, gemini, wiki }) {
     const result = await resolvePhotoLink(fetchFn, url);
     res.json({ ok: result.ok, url: result.url, message: result.message });
   });
+  async function refreshedPending() {
+    // عند فتح الأدمن: تنظيف المصادر الميتة وجلب صورة للمنتظرين بلا صورة
+    // تحديث المنتظرين بمهلة قصوى: بطء مصدر خارجي لا يعلّق اللوحة فارغة
+    const withTimeout = (promise, fallback, ms = 12000) => Promise.race([
+      promise.catch(() => fallback),
+      new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+    ]);
+    return Promise.all(
+      (await store.listCharacters('pending')).map(async (c) => {
+        const fresh = await withTimeout(refreshPendingCharacter({ store, wiki }, c), c);
+        return { ...fresh, sources: sourceLabels(fresh.sources || []) };
+      }));
+  }
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
+    try { res.json({ pending: await refreshedPending() }); } catch (e) { next(e); }
+  });
+  // كل الشخصيات الموجودة: المعتمدة في اللعب + المنتظرة (+ المرفوضة للتصفية)
+  // مع إحصاءات صح/غلط/بحث وآخر مرة، والمنتظرة محدّثة كقسم القبول
+  app.get('/api/admin/characters', adminAuth, async (req, res, next) => {
     try {
-      // عند فتح الأدمن: تنظيف المصادر الميتة وجلب صورة للمنتظرين بلا صورة
-      // تحديث المنتظرين بمهلة قصوى: بطء مصدر خارجي لا يعلّق اللوحة فارغة
-      const withTimeout = (promise, fallback, ms = 12000) => Promise.race([
-        promise.catch(() => fallback),
-        new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
-      ]);
-      const pending = await Promise.all(
-        (await store.listCharacters('pending')).map(async (c) => {
-          const fresh = await withTimeout(refreshPendingCharacter({ store, wiki }, c), c);
-          return { ...fresh, sources: sourceLabels(fresh.sources || []) };
-        }));
-      res.json({ pending });
+      const [all, pending] = await Promise.all([store.listCharacters(), refreshedPending()]);
+      const freshBySlug = new Map(pending.map((c) => [c.slug, c]));
+      const characters = all.map((c) => freshBySlug.get(c.slug) ||
+        { ...c, sources: sourceLabels(c.sources || []) });
+      res.json({ characters, pending });
     } catch (e) { next(e); }
   });
   // اختيار المشرف للصورة يُحفظ فور الضغط في القاعدة لا عند الاعتماد فقط،

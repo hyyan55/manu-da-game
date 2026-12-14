@@ -19,6 +19,13 @@ function toCharacter(row) {
     status: row.status, source: row.source,
     sources: row.sources || [], confidence: row.confidence ?? null,
     summary: row.summary || null,
+    stats: {
+      correct: row.correct_count ?? row.stats?.correct ?? 0,
+      wrong: row.wrong_count ?? row.stats?.wrong ?? 0,
+      searches: row.search_count ?? row.stats?.searches ?? 0,
+      lastSearchedAt: row.last_searched_at ?? row.stats?.lastSearchedAt ?? null,
+      lastAnnouncedAt: row.last_announced_at ?? row.stats?.lastAnnouncedAt ?? null,
+    },
   };
 }
 
@@ -71,6 +78,19 @@ class FileStore {
     if (!row) return null;
     Object.assign(row, patch);
     if (patch.photoUrl !== undefined) row.photo_url = patch.photoUrl;
+    this.save();
+    return toCharacter(row);
+  }
+  async recordCharacterEvent(slug, type) {
+    const row = this.data.characters.find((c) => c.slug === slug);
+    if (!row) return null;
+    row.stats = row.stats || { correct: 0, wrong: 0, searches: 0, lastSearchedAt: null, lastAnnouncedAt: null };
+    const now = new Date().toISOString();
+    if (type === 'correct') { row.stats.correct++; row.stats.lastAnnouncedAt = now; }
+    else if (type === 'wrong') { row.stats.wrong++; row.stats.lastAnnouncedAt = now; }
+    else if (type === 'announced') { row.stats.lastAnnouncedAt = now; }
+    else if (type === 'searched') { row.stats.searches++; row.stats.lastSearchedAt = now; }
+    else return null;
     this.save();
     return toCharacter(row);
   }
@@ -129,12 +149,13 @@ class PgStore {
   }
   async insertCharacter(c) {
     const { rows } = await this.pool.query(
-      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,photo_candidates,status,source,sources,confidence,summary)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
+      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,photo_candidates,status,source,sources,confidence,summary,search_count,last_searched_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
       [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
        JSON.stringify(c.traits || []), c.sig || null, JSON.stringify(c.sigs || []),
        JSON.stringify(c.facts || {}), c.photoUrl || null,
-       JSON.stringify(c.photoCandidates || []), c.status || 'pending', c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null]);
+       JSON.stringify(c.photoCandidates || []), c.status || 'pending', c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null,
+       c.stats?.searches ?? 0, c.stats?.lastSearchedAt ?? null]);
     return toCharacter(rows[0]);
   }
   async updateCharacter(slug, patch) {
@@ -154,6 +175,18 @@ class PgStore {
     vals.push(slug);
     const { rows } = await this.pool.query(
       `UPDATE characters SET ${sets.join(',')}, updated_at=now() WHERE slug=$${vals.length} RETURNING *`, vals);
+    return toCharacter(rows[0]);
+  }
+  async recordCharacterEvent(slug, type) {
+    const sets = {
+      correct: 'correct_count=correct_count+1, last_announced_at=now()',
+      wrong: 'wrong_count=wrong_count+1, last_announced_at=now()',
+      announced: 'last_announced_at=now()',
+      searched: 'search_count=search_count+1, last_searched_at=now()',
+    }[type];
+    if (!sets) return null;
+    const { rows } = await this.pool.query(
+      `UPDATE characters SET ${sets}, updated_at=now() WHERE slug=$1 RETURNING *`, [slug]);
     return toCharacter(rows[0]);
   }
   async createSession(state) {

@@ -48,3 +48,10 @@ ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_selected BOOLEAN NOT NULL 
 -- معلومات غنية: حقائق منظمة وعدة أسئلة مميزة لكل شخصية
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS facts JSONB NOT NULL DEFAULT '{}';
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS sigs JSONB NOT NULL DEFAULT '[]';
+
+-- إحصاءات كل شخصية: صح/غلط/مرات البحث وآخر مرة
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS correct_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS wrong_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS search_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS last_searched_at TIMESTAMPTZ;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS last_announced_at TIMESTAMPTZ;

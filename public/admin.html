@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -88,6 +88,30 @@
   .login-error { background: var(--paper); border: 2px solid var(--red); color: var(--red-dark);
     border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 800; }
   .login-card button.primary { margin-top: 18px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+  .tabs button { min-height: 44px; font-size: .95rem; }
+  .tabs button.active { background: var(--green); color: #fff; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 9px 0 0; }
+  .controls input, .controls select { min-height: 42px; margin: 0; font-size: .88rem;
+    padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 12px;
+    background: #fff; color: var(--ink); font-family: inherit; font-weight: 700; width: 100%; }
+  .controls .search { grid-column: 1 / -1; }
+  .char-row { display: flex; gap: 9px; align-items: center; width: 100%; text-align: right;
+    background: #fff; border: 1.5px solid var(--line); border-radius: 14px;
+    padding: 7px 9px; margin: 7px 0 0; box-shadow: none; min-height: 0; }
+  .char-row img { width: 42px; height: 52px; max-width: 42px; max-height: 52px; object-fit: cover;
+    object-position: 50% 12%; border-radius: 10px; flex: none; background: var(--paper-2); display: block; }
+  .char-row .row-main { min-width: 0; flex: 1; }
+  .char-row .row-name { font-weight: 900; font-size: .96rem; line-height: 1.4; }
+  .char-row .row-sub { color: var(--ink-soft); font-size: .79rem; font-weight: 700; line-height: 1.55; }
+  .badge { flex: none; font-size: .72rem; font-weight: 900; border-radius: 999px; padding: 2px 8px; }
+  .badge.pending { background: #fdf3d7; color: #7a5b00; }
+  .badge.approved { background: #e2f2e6; color: var(--green-dark); }
+  .badge.rejected { background: #fbe4e4; color: var(--red-dark); }
+  .stats-line { margin: 8px 0 0; font-size: .84rem; font-weight: 800; line-height: 1.7;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+  .back-btn { width: auto; min-height: 38px; font-size: .88rem; padding: 6px 14px; margin: 10px 0 0; }
+  .count-line { color: var(--ink-soft); font-size: .83rem; font-weight: 800; margin: 9px 0 0; }
 </style>
 </head>
 <body>
@@ -116,11 +140,40 @@
 </main>
 <main class="card" id="panel-view" hidden>
   <div class="panel-head">
-    <h1>مراجعة المتعلمة</h1>
+    <h1>لوحة المشرف</h1>
     <button class="ghost logout" id="logout-btn">تسجيل خروج</button>
   </div>
-  <p class="lead">راجع الاسم والصورة والمصادر، فلا تدخل اللعب إلا بعد اعتمادك.</p>
-  <div id="list">جارٍ التحميل…</div>
+  <p class="lead">مكان القبول للمنتظرة، وكل الشخصيات الموجودة بإحصاءاتها.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" class="ghost active" id="tab-pending">بانتظار القبول</button>
+    <button type="button" class="ghost" id="tab-all">كل الشخصيات</button>
+  </div>
+  <section id="pending-section"><div id="list">جارٍ التحميل…</div></section>
+  <section id="all-section" hidden>
+    <div class="controls">
+      <input class="search" id="search-input" type="search" placeholder="ابحث بالاسم…" aria-label="بحث بالاسم">
+      <select id="field-filter" aria-label="تصفية بالمجال"><option value="">كل المجالات</option></select>
+      <select id="status-filter" aria-label="تصفية بالحالة">
+        <option value="">كل الحالات</option>
+        <option value="approved">في اللعب</option>
+        <option value="pending">بانتظار القبول</option>
+        <option value="rejected">مرفوضة</option>
+      </select>
+      <select id="sort-select" aria-label="الترتيب">
+        <option value="recent">الأحدث بحثاً/إعلاناً</option>
+        <option value="wrong">الأكثر خطأ</option>
+        <option value="correct">الأكثر صحة</option>
+        <option value="searches">الأكثر بحثاً</option>
+        <option value="name">الاسم</option>
+      </select>
+    </div>
+    <p class="count-line" id="count-line"></p>
+    <div id="all-list"></div>
+  </section>
+  <section id="detail-section" hidden>
+    <button type="button" class="ghost back-btn" id="back-btn">→ رجوع للقائمة</button>
+    <div id="detail"></div>
+  </section>
 </main>
 </div>
 <script>
@@ -181,32 +234,30 @@ function showLoadError(message) {
   document.getElementById('retry-btn').hidden = false;
 }
 document.getElementById('retry-btn').addEventListener('click', () => load());
-async function load() {
-  loadingView.hidden = false; loginView.hidden = true; panelView.hidden = true;
-  document.getElementById('loading-msg').textContent = 'جارٍ التحميل…';
-  document.getElementById('retry-btn').hidden = true;
-  let res, data;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45000);
-    try { res = await fetch('/api/admin/pending', { signal: ctrl.signal }); }
-    finally { clearTimeout(timer); }
-    data = await res.json().catch(() => ({}));
-  } catch {
-    showLoadError('تعذّر تحميل اللوحة، تحقق من الاتصال وحاول مجدداً');
-    return;
-  }
-  if (res.status === 401) { showLogin(''); return; }
-  if (res.status === 503) { showLogin(data.message || 'لوحة المشرف غير مفعلة حالياً'); return; }
-  if (!res.ok) { showLoadError('حدث خطأ في السيرفر، حاول مجدداً'); return; }
-  loadingView.hidden = true; loginView.hidden = true; panelView.hidden = false;
-  const list = document.getElementById('list');
-  list.innerHTML = '';
-  if (!data.pending || !data.pending.length) {
-    list.appendChild(el('p', 'empty', 'لا توجد شخصيات بانتظار المراجعة.'));
-    return;
-  }
-  for (const c of data.pending) {
+let allCharacters = [];
+let pendingCharacters = [];
+let currentTab = 'pending';
+const STATUS_LABELS = { approved: 'في اللعب', pending: 'بانتظار القبول', rejected: 'مرفوضة' };
+function fmtDate(v) {
+  if (!v) return 'لا مرة بعد';
+  const d = new Date(v);
+  if (isNaN(d)) return 'لا مرة بعد';
+  return new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short',
+    timeZone: 'Africa/Khartoum' }).format(d);
+}
+function lastTime(c) {
+  const a = c.stats?.lastSearchedAt ? new Date(c.stats.lastSearchedAt).getTime() : 0;
+  const b = c.stats?.lastAnnouncedAt ? new Date(c.stats.lastAnnouncedAt).getTime() : 0;
+  return Math.max(a, b);
+}
+function statsText(c) {
+  const st = c.stats || {};
+  return 'صح ' + (st.correct || 0) + ' • غلط ' + (st.wrong || 0) +
+    ' • بُحث عنها ' + (st.searches || 0) + ' مرة' +
+    ' • آخر بحث: ' + fmtDate(st.lastSearchedAt) +
+    ' • آخر إعلان: ' + fmtDate(st.lastAnnouncedAt);
+}
+function buildCard(c) {
     const item = el('section', 'item');
 
     const head = el('div', 'head');
@@ -231,6 +282,7 @@ async function load() {
       factsLine.appendChild(document.createTextNode(part));
     });
     item.appendChild(factsLine);
+    item.appendChild(el('p', 'stats-line', statsText(c)));
 
     const traits = (c.traits || []).filter((t) => TRAIT_LABELS[t]);
     if (traits.length) {
@@ -370,6 +422,7 @@ async function load() {
     item.appendChild(picker);
     markSelected();
 
+    if (c.status === 'pending') {
     const actions = el('div', 'actions');
     const approve = el('button', 'primary', 'اعتماد');
     const reject = el('button', 'reject', 'رفض');
@@ -392,8 +445,105 @@ async function load() {
     });
     actions.append(approve, reject);
     item.appendChild(actions);
-    list.appendChild(item);
+    }
+    return item;
+}
+function showTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-pending').classList.toggle('active', tab === 'pending');
+  document.getElementById('tab-all').classList.toggle('active', tab === 'all');
+  document.getElementById('detail-section').hidden = true;
+  document.getElementById('pending-section').hidden = tab !== 'pending';
+  document.getElementById('all-section').hidden = tab !== 'all';
+}
+document.getElementById('tab-pending').addEventListener('click', () => showTab('pending'));
+document.getElementById('tab-all').addEventListener('click', () => showTab('all'));
+document.getElementById('back-btn').addEventListener('click', () => showTab(currentTab));
+function renderPending() {
+  document.getElementById('tab-pending').textContent =
+    'بانتظار القبول (' + pendingCharacters.length + ')';
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  if (!pendingCharacters.length) {
+    list.appendChild(el('p', 'empty', 'لا توجد شخصيات بانتظار المراجعة.'));
+    return;
   }
+  for (const c of pendingCharacters) list.appendChild(buildCard(c));
+}
+function renderAll() {
+  const q = document.getElementById('search-input').value.trim();
+  const field = document.getElementById('field-filter').value;
+  const status = document.getElementById('status-filter').value;
+  const sort = document.getElementById('sort-select').value;
+  let rows = allCharacters.filter((c) =>
+    (!q || c.name.includes(q)) && (!field || c.field === field) &&
+    (!status || c.status === status));
+  const by = {
+    recent: (a, b) => lastTime(b) - lastTime(a),
+    wrong: (a, b) => (b.stats?.wrong || 0) - (a.stats?.wrong || 0),
+    correct: (a, b) => (b.stats?.correct || 0) - (a.stats?.correct || 0),
+    searches: (a, b) => (b.stats?.searches || 0) - (a.stats?.searches || 0),
+    name: (a, b) => a.name.localeCompare(b.name, 'ar'),
+  };
+  rows.sort(by[sort] || by.recent);
+  document.getElementById('count-line').textContent =
+    rows.length + ' شخصية من ' + allCharacters.length;
+  const list = document.getElementById('all-list');
+  list.innerHTML = '';
+  if (!rows.length) { list.appendChild(el('p', 'empty', 'لا نتائج مطابقة.')); return; }
+  for (const c of rows) {
+    const row = el('button', 'char-row'); row.type = 'button';
+    const img = el('img'); img.src = c.photoUrl || 'default-avatar.svg'; img.alt = '';
+    img.width = 42; img.height = 52; img.loading = 'lazy';
+    img.onerror = () => { img.src = 'default-avatar.svg'; };
+    const main = el('span', 'row-main');
+    main.appendChild(el('span', 'row-name', c.name));
+    main.appendChild(el('div', 'row-sub',
+      (FIELDS[c.field] || c.field) + ' • ' + statsText(c)));
+    row.append(img, main, el('span', 'badge ' + c.status, STATUS_LABELS[c.status] || c.status));
+    row.addEventListener('click', () => {
+      document.getElementById('pending-section').hidden = true;
+      document.getElementById('all-section').hidden = true;
+      const detail = document.getElementById('detail');
+      detail.innerHTML = '';
+      detail.appendChild(buildCard(c));
+      document.getElementById('detail-section').hidden = false;
+      window.scrollTo(0, 0);
+    });
+    list.appendChild(row);
+  }
+}
+for (const id of ['search-input', 'field-filter', 'status-filter', 'sort-select'])
+  document.getElementById(id).addEventListener('input', renderAll);
+async function load() {
+  loadingView.hidden = false; loginView.hidden = true; panelView.hidden = true;
+  document.getElementById('loading-msg').textContent = 'جارٍ التحميل…';
+  document.getElementById('retry-btn').hidden = true;
+  let res, data;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    try { res = await fetch('/api/admin/characters', { signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
+    data = await res.json().catch(() => ({}));
+  } catch {
+    showLoadError('تعذّر تحميل اللوحة، تحقق من الاتصال وحاول مجدداً');
+    return;
+  }
+  if (res.status === 401) { showLogin(''); return; }
+  if (res.status === 503) { showLogin(data.message || 'لوحة المشرف غير مفعلة حالياً'); return; }
+  if (!res.ok) { showLoadError('حدث خطأ في السيرفر، حاول مجدداً'); return; }
+  allCharacters = data.characters || [];
+  pendingCharacters = data.pending || allCharacters.filter((c) => c.status === 'pending');
+  const fieldFilter = document.getElementById('field-filter');
+  if (fieldFilter.options.length === 1)
+    for (const [k, v] of Object.entries(FIELDS)) {
+      const o = el('option', null, v); o.value = k; fieldFilter.appendChild(o);
+    }
+  loadingView.hidden = true; loginView.hidden = true; panelView.hidden = false;
+  renderPending();
+  renderAll();
+  showTab(currentTab);
 }
 load();
 </script>

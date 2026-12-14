@@ -101,11 +101,17 @@ test('أدمن: لا زر ولا حاوية تعديل JSON بعد رسم الب
   const byId = {};
   for (const id of ['loading-view', 'login-view', 'panel-view', 'list',
     'loading-msg', 'retry-btn', 'login-error', 'toggle-pass', 'password',
-    'username', 'login-btn', 'login-form', 'logout-btn'])
+    'username', 'login-btn', 'login-form', 'logout-btn',
+    'tab-pending', 'tab-all', 'pending-section', 'all-section',
+    'detail-section', 'detail', 'back-btn', 'search-input', 'field-filter',
+    'status-filter', 'sort-select', 'count-line', 'all-list']) {
     byId[id] = new Node('div');
+    byId[id].value = '';
+    byId[id].options = [{}];
+  }
   const pending = [{ slug: 'soulja', name: 'أسامة أشرف «سولجا»', field: 'singer',
     alive: true, male: true, era: 'new', region: 'unknown', confidence: 0.95,
-    traits: ['nickname'], summary: 'رابر سوداني', sources: [],
+    traits: ['nickname'], summary: 'رابر سوداني', sources: [], status: 'pending',
     photoUrl: 'https://cdn.example/a.jpg',
     photoCandidates: ['https://cdn.example/a.jpg'] }];
   const sandbox = {
@@ -113,7 +119,7 @@ test('أدمن: لا زر ولا حاوية تعديل JSON بعد رسم الب
       createElement: (t) => new Node(t),
       createTextNode: (t) => { const n = new Node('#text'); n.textContent = t; return n; } },
     fetch: async () => ({ status: 200, ok: true,
-      json: async () => ({ pending }) }),
+      json: async () => ({ pending, characters: pending }) }),
     alert: () => {}, console, setTimeout, clearTimeout, AbortController,
   };
   vm.createContext(sandbox);
