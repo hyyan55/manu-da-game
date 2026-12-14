@@ -20,8 +20,8 @@ JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
 DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.0.1"
-VERSION_CODE = "6"
+VERSION_NAME = "3.0.2"
+VERSION_CODE = "7"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)
 
@@ -263,7 +263,7 @@ public final class BuildConfig {{
         # CRITICAL: AGP generates keep rules for every manifest component;
         # this manual build must do the same. v3.0.0 kept only the three
         # activities, so R8 obfuscated/removed the library providers
-        # (androidx.startup.InitializationProvider, AppBrainInitProvider)
+        # (androidx.startup.InitializationProvider, StartAppInitProvider)
         # and Android crashed instantiating them before the first screen.
         component_keeps = []
         for tag in ("activity", "service", "provider", "receiver"):

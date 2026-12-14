@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('start.io sdk official, single config, test ads until account verified', () => {
+test('start.io sdk official, single config, production ads enabled', () => {
   const gradle = read('android/app/build.gradle');
   assert.match(gradle, /com\.startapp:inapp-sdk:5\.5\.2/);
   assert.doesNotMatch(gradle, /play-services-ads|user-messaging-platform/);
@@ -15,7 +15,9 @@ test('start.io sdk official, single config, test ads until account verified', ()
   assert.match(ads, /setReturnAdsEnabled\(false\)/);
   const config = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsConfig.java');
   assert.match(config, /STARTIO_APP_ID/);
-  assert.match(config, /TEST_ADS = true/);
+  assert.match(config, /STARTIO_APP_ID = "211959655"/);
+  assert.match(config, /TEST_ADS = false/);
+  assert.doesNotMatch(config, /205489527/);
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   assert.match(manifest, /SPLASH_ENABLED/);
   assert.match(manifest, /RETURN_ADS_ENABLED/);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build «منو ده؟» release APK with Gradle (AppBrain SDK needs
+# Build «منو ده؟» release APK with Gradle (Start.io SDK needs
 # resource/manifest merging).
 #
 # Required env:
@@ -7,10 +7,10 @@
 #   MANUDA_KEYSTORE, MANUDA_KEYSTORE_PASSWORD, MANUDA_KEY_PASSWORD
 #   MANUDA_KEY_ALIAS (default: manuda)
 #   GRADLE_BIN (default: gradle on PATH, else ~/workspace/apk-tools/gradle-8.9)
-# AppBrain has no ad IDs in the app: link the published Google Play
-# app to the AppBrain account from the AppBrain dashboard.
+# Start.io App ID is configured in AdsConfig.java; test ads are off
+# for the production build.
 # Run bundle-assets.py first for the full bundled-assets build.
-# Output: ../manu-da-v3.0.1.apk + .sha256
+# Output: ../manu-da-v3.0.2.apk + .sha256
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -19,7 +19,7 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/apk-tools/android-sdk}"
 export JAVA_HOME ANDROID_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/35.0.0"
-VERSION_NAME="3.0.1"
+VERSION_NAME="3.0.2"
 OUT="../manu-da-v${VERSION_NAME}.apk"
 
 GRADLE_BIN="${GRADLE_BIN:-}"
