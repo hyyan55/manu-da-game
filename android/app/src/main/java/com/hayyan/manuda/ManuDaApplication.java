@@ -44,8 +44,15 @@ public final class ManuDaApplication extends Application {
                     return;
                 }
             }
-            android.os.Process.killProcess(android.os.Process.myPid());
-            System.exit(10);
+            // لا نقتل العملية فوراً: startActivity غير متزامن، والقتل
+            // الفوري كان يلغي شاشة الخطأ قبل ظهورها (خروج صامت).
+            // نمنح النظام وقتاً لبدء CrashActivity ثم ننهي العملية
+            // القديمة حتى لا تبقى حالة مكسورة خلفها.
+            new Thread(() -> {
+                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+            }).start();
         });
     }
 

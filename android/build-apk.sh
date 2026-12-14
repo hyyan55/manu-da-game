@@ -19,7 +19,7 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/apk-tools/android-sdk}"
 export JAVA_HOME ANDROID_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/35.0.0"
-VERSION_NAME="3.0.4"
+VERSION_NAME="3.0.5"
 OUT="../manu-da-v${VERSION_NAME}.apk"
 
 GRADLE_BIN="${GRADLE_BIN:-}"
