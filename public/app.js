@@ -39,6 +39,7 @@ function render(step) {
   fail('');
   if (step.type === 'question') {
     $('qnum').textContent = 'السؤال ' + step.questionNumber;
+    $('progress-fill').style.width = Math.min(100, Math.max(3, step.questionNumber / 30 * 100)) + '%';
     $('question').textContent = step.text;
     if (!['unsure', 'sorry'].includes(document.body.dataset.mood)) setMood('thinking');
     show('question');

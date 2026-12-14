@@ -6,21 +6,21 @@
 <title>مراجعة الشخصيات — منو ده؟</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=6">
 <style>
   .card { width: min(560px, 100%); margin: 0 auto; text-align: right; padding: 22px 18px;
-    background: #fffaf0; border: 2px solid var(--line); border-radius: 6px;
-    box-shadow: 5px 5px 0 rgba(43,29,18,.85); }
+    background: #ffffff; border: none; border-radius: 24px;
+    box-shadow: 5px 5px 0 rgba(0,0,0,.30); }
   .card h1 { font-size: 1.9rem; }
-  .item { border: 2px solid var(--line); border-radius: 6px; padding: 16px; margin: 14px 0; overflow: hidden; background: #fff; }
+  .item { border: none; border-radius: 24px; padding: 16px; margin: 14px 0; overflow: hidden; background: #fff; }
   .head { display: flex; gap: 14px; align-items: center; }
   .head img { width: 84px; height: 104px; object-fit: cover; object-position: 50% 20%;
-    border: 2px solid var(--line); border-radius: 999px 999px 4px 4px; flex: none; background: var(--paper-2); }
-  .head h3 { margin: 0 0 4px; font-family: "Amiri", serif; font-size: 1.45rem; line-height: 1.4; overflow-wrap: anywhere; }
+    border: 3px solid var(--green); border-radius: 18px; flex: none; background: var(--paper-2); }
+  .head h3 { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.4; overflow-wrap: anywhere; }
   .field-line { color: var(--clay-dark); font-weight: 700; margin: 0; font-size: .95rem; }
   .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
-  .fact { background: var(--paper); border: 1.5px solid rgba(43,29,18,.4); border-radius: 4px; padding: 8px 12px; font-size: .92rem; }
+  .fact { background: var(--paper); border: 1.5px solid rgba(43,29,18,.4); border-radius: 14px; padding: 8px 12px; font-size: .92rem; }
   .fact b { display: block; color: var(--ink-soft); font-size: .78rem; font-weight: 700; margin-bottom: 2px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
   .chip { background: var(--paper-2); border: 1.5px solid var(--line); color: var(--ink);
@@ -30,17 +30,18 @@
   .source a { color: var(--clay-dark); text-decoration: underline; font-weight: 700; }
   details { margin-top: 12px; }
   summary { cursor: pointer; color: var(--ink-soft); font-size: .92rem; font-weight: 600; padding: 6px 0; }
-  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 4px;
-             border: 2px solid var(--line); padding: 10px; direction: ltr; text-align: left; background: #fff; }
+  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 18px;
+             border: 2px solid var(--line); border-radius: 14px; padding: 10px; direction: ltr; text-align: left; background: #fff; }
   .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 14px; }
-  button.reject { border-color: var(--clay-dark); color: var(--clay-dark); background: #fffaf0; font-weight: 700; }
-  button.reject:hover { background: #f6e3d8; }
+  button.reject { border-color: var(--clay-dark); color: var(--clay-dark); background: #ffffff; font-weight: 700; }
+  button.reject:hover { background: var(--red-soft); }
   .empty { text-align: center; color: var(--ink-soft); padding: 24px 0; font-weight: 600; }
   .login-card { max-width: 400px; margin: 6vh auto 0; text-align: center; }
-  .login-card .badge { width: 62px; height: 62px; margin: 0 auto 14px; border-radius: 4px;
-    background: var(--clay); color: var(--paper); display: grid; place-items: center;
-    font-family: "Amiri", serif; font-size: 2rem; font-weight: 700;
-    border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }
+  .login-card .badge { width: 74px; height: 74px; margin: 0 auto 14px; border-radius: 18px;
+    background: #fff; display: grid; place-items: center; padding: 6px;
+    font-size: 2rem; font-weight: 700;
+    box-shadow: 0 10px 22px rgba(0,0,0,.28); }
+  .login-card .badge img { height: 100%; width: auto; }
   .login-card label { display: block; text-align: right; font-weight: 700; margin: 14px 0 6px; }
   .login-card input { text-align: right; margin-bottom: 0; }
   .pass-wrap { position: relative; }
@@ -49,8 +50,8 @@
     width: auto; min-height: 0; border: none; background: none; box-shadow: none;
     color: var(--clay-dark); font-size: .9rem; font-weight: 700; padding: 6px 8px; }
   .toggle-pass:hover { background: none; }
-  .login-error { background: #f6e3d8; border: 2px solid var(--clay-dark); color: var(--clay-dark);
-    border-radius: 4px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 700; }
+  .login-error { background: var(--red-soft); border: 2px solid var(--clay-dark); color: var(--clay-dark);
+    border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 700; }
   .login-card button.primary { margin-top: 18px; }
   .panel-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
   .logout { width: auto; flex: none; font-size: .95rem; padding: 9px 16px; }
@@ -60,9 +61,8 @@
 </head>
 <body>
 <div class="admin-wrap">
-<div class="pattern" aria-hidden="true"></div>
 <main class="card login-card" id="login-view" hidden>
-  <div class="badge">؟</div>
+  <div class="badge"><img src="assets/logo.svg" alt="شعار منو ده؟"></div>
   <h1>لوحة المشرف</h1>
   <p class="lead">سجّل الدخول لمراجعة الشخصيات المتعلمة</p>
   <form id="login-form">

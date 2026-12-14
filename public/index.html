@@ -3,28 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3e9d2">
+<meta name="theme-color" content="#07332a">
 <title>منو ده؟ — لعبة تخمين الشخصيات السودانية</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="assets/sheikh-welcome.svg">
-<link rel="stylesheet" href="styles.css?v=5">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/char-welcome.svg">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">؟</span><h1>منو ده؟</h1></div>
+    <div class="brand"><span class="brand-logo"><img src="assets/logo.svg" alt="شعار منو ده؟"></span><h1>منو ده؟</h1></div>
     <p class="tagline">خمّن الشخصية السودانية</p>
   </header>
-  <div class="pattern" aria-hidden="true"></div>
 
   <div class="stage">
     <figure class="portrait" aria-hidden="true">
-      <img class="face f-welcome" src="assets/sheikh-welcome.svg" alt="">
-      <img class="face f-thinking" src="assets/sheikh-thinking.svg" alt="" loading="lazy">
-      <img class="face f-happy" src="assets/sheikh-happy.svg" alt="" loading="lazy">
-      <img class="face f-puzzled" src="assets/sheikh-puzzled.svg" alt="" loading="lazy">
+      <img class="face f-welcome" src="assets/char-welcome.svg" alt="">
+      <img class="face f-thinking" src="assets/char-thinking.svg" alt="" loading="lazy">
+      <img class="face f-happy" src="assets/char-happy.svg" alt="" loading="lazy">
+      <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" loading="lazy">
     </figure>
     <p class="speech" id="speech">أهلاً بيك! فكّر في شخصية…</p>
   </div>
@@ -36,13 +36,16 @@
   </section>
 
   <section id="screen-question" class="panel" hidden>
-    <p class="qnum" id="qnum"></p>
+    <div class="qhead">
+      <p class="qnum" id="qnum"></p>
+      <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
+    </div>
     <p class="question" id="question"></p>
     <div class="answers">
-      <button data-answer="yes" class="primary">نعم</button>
-      <button data-answer="no" class="no">لا</button>
-      <button data-answer="probably_yes">غالباً نعم</button>
-      <button data-answer="probably_no">غالباً لا</button>
+      <button data-answer="yes" class="ans-yes">نعم</button>
+      <button data-answer="no" class="ans-no">لا</button>
+      <button data-answer="probably_yes" class="ans-pyes">غالباً نعم</button>
+      <button data-answer="probably_no" class="ans-pno">غالباً لا</button>
       <button data-answer="dont_know" class="wide">ما عارف</button>
     </div>
     <div class="row">
@@ -56,7 +59,7 @@
     <p class="announce" id="announce-text"></p>
     <p class="field" id="announce-field"></p>
     <div class="row announce-actions" id="announce-actions">
-      <button id="btn-correct" class="primary big">صح!</button>
+      <button id="btn-correct" class="ans-yes big">صح!</button>
       <button id="btn-wrong" class="wrong big">غلط، كمّل</button>
     </div>
     <button id="btn-again" class="primary big" hidden>العب تاني</button>
@@ -72,8 +75,8 @@
   </section>
 
   <p class="error" id="error" hidden></p>
-  <div class="pattern pattern-foot" aria-hidden="true"></div>
+  <footer class="foot"><img src="assets/logo.svg" alt=""><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
