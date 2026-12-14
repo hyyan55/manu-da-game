@@ -95,14 +95,14 @@ public final class AdsManager {
         initSdk(activity);
         whenReady(() -> activity.runOnUiThread(() -> {
             if (!destroyed && !activity.isFinishing()) {
-                loadBanner();
+                if (!adsterraBannerShown) loadBanner();
                 preloadInterstitial();
             }
         }));
         // إن تأخر رد التهيئة لا ننتظر للأبد: اطلب بعد مهلة قصيرة أيضاً،
         // فالطلب نفسه يوقظ SDK، وإعادة المحاولة تغطي أي فشل.
         handler.postDelayed(() -> {
-            if (!destroyed && !bannerLoaded) loadBanner();
+            if (!destroyed && !bannerLoaded && !adsterraBannerShown) loadBanner();
         }, 4_000);
     }
 
@@ -116,7 +116,11 @@ public final class AdsManager {
                 .load((creator, error) -> activity.runOnUiThread(() -> {
                     bannerRequestInFlight = false;
                     if (destroyed || activity.isFinishing()) return;
-                    if (creator != null) {
+                    if (creator != null && adsterraBannerShown) {
+                        // Adsterra هي الأساسية: لا تستبدل بانرها الظاهر.
+                        Log.i(TAG, "Start.io banner ignored, Adsterra primary shown");
+                        saveStartIoDiag("banner loaded but Adsterra primary kept");
+                    } else if (creator != null) {
                         View adView = creator.create(activity.getApplicationContext(),
                                 new BannerListener() {
                                     @Override public void onReceiveAd(View banner) {
@@ -186,15 +190,17 @@ public final class AdsManager {
     public void roundFinished() {
         long now = System.currentTimeMillis();
         if (now - lastInterstitialShownAt < INTERSTITIAL_MIN_INTERVAL_MS) return;
-        if (interstitial != null && interstitialReady && interstitial.showAd()) {
+        // Adsterra هي الأساسية للبيني، وStart.io احتياطية عند غيابها.
+        if (AdsterraAds.showInterstitial(activity)) {
+            lastInterstitialShownAt = now;
+            Log.i(TAG, "Adsterra primary interstitial shown");
+            saveAdsterraDiag("Adsterra primary interstitial shown");
+            preloadInterstitial();
+        } else if (interstitial != null && interstitialReady && interstitial.showAd()) {
             lastInterstitialShownAt = now;
             interstitial = null;
             interstitialReady = false;
-            preloadInterstitial();
-        } else if (AdsterraAds.showInterstitial(activity)) {
-            lastInterstitialShownAt = now;
-            Log.i(TAG, "Adsterra fallback interstitial shown");
-            saveAdsterraDiag("Adsterra fallback interstitial shown");
+            saveStartIoDiag("fallback interstitial shown");
             preloadInterstitial();
         } else {
             preloadInterstitial();
