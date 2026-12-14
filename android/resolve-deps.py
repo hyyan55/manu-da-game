@@ -6,7 +6,7 @@ OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 REPOS = ["https://dl.google.com/dl/android/maven2/", "https://repo.maven.apache.org/maven2/"]
 ROOTS = [
-    ("com.appbrain", "appbrain-sdk", "18.20"),
+    ("com.startapp", "inapp-sdk", "5.5.2"),
     ("androidx.appcompat", "appcompat", "1.7.1"),
     ("com.google.android.material", "material", "1.13.0"),
     ("androidx.recyclerview", "recyclerview", "1.4.0"),
@@ -52,15 +52,47 @@ seen = {}
 queue = deque(ROOTS)
 while queue:
     g, a, v = queue.popleft()
-    v0=v.strip().strip('[]()').split(',')[-1].strip() or v
-    if (g, a) in seen and ver_key(seen[(g,a)]) >= ver_key(v0.rstrip('+')):
-        continue
-    # version ranges / variables: take upper bound or strip
     v = v.strip()
     if v.startswith("[") or v.startswith("("):
-        v = v.strip("[]()").split(",")[-1].strip() or v.strip("[]()").split(",")[0].strip()
+        # Maven range: pick highest published version inside the range
+        # (exclusive upper bounds like [1.0.2,2) must not resolve to 2).
+        low_inc = v.startswith("[")
+        high_inc = v.endswith("]")
+        parts = [p.strip() for p in v.strip("[]()").split(",")]
+        low = parts[0] if parts else ""
+        high = parts[-1] if len(parts) > 1 else ""
+        if low and not high:
+            v = low
+        else:
+            chosen = None
+            for repo in REPOS:
+                try:
+                    req = urllib.request.Request(
+                        repo + f"{g.replace('.', '/')}/{a}/maven-metadata.xml",
+                        headers={"User-Agent": "ManuDaBuild/3.0"})
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        meta = ET.fromstring(r.read())
+                    for el in meta.findall(".//version"):
+                        cand = el.text.strip()
+                        if "-" in cand:
+                            continue  # never pick a prerelease inside a range
+                        if low and (ver_key(cand) < ver_key(low)
+                                    or (not low_inc and ver_key(cand) == ver_key(low))):
+                            continue
+                        if high and (ver_key(cand) > ver_key(high)
+                                     or (not high_inc and ver_key(cand) == ver_key(high))):
+                            continue
+                        if chosen is None or ver_key(cand) > ver_key(chosen):
+                            chosen = cand
+                    if chosen:
+                        break
+                except Exception:
+                    pass
+            v = chosen or low
     if v.endswith("+"):
         v = v[:-1]
+    if (g, a) in seen and ver_key(seen[(g,a)]) >= ver_key(v):
+        continue
     seen[(g, a)] = v
     try:
         pom = fetch(g, a, v, "pom")

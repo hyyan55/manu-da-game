@@ -6,28 +6,29 @@ import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
 
-import com.appbrain.AdId;
-import com.appbrain.AppBrainBanner;
-import com.appbrain.InterstitialBuilder;
+import com.startapp.sdk.ads.banner.Banner;
+import com.startapp.sdk.adsbase.Ad;
+import com.startapp.sdk.adsbase.StartAppAd;
+import com.startapp.sdk.adsbase.StartAppSDK;
+import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
 
 /**
- * إعلانات Native خفيفة عبر AppBrain SDK الرسمي، قابلة للتفعيل/التعطيل
+ * إعلانات Native خفيفة عبر Start.io SDK الرسمي، قابلة للتفعيل/التعطيل
  * من الإعدادات دون مساس بمحرك اللعبة: بانر أسفل الشاشة خارج منطقة
  * اللعب، وإعلان بيني بعد انتهاء الجولة فقط بحد مرة كل 45 ثانية.
- *
- * لا توجد معرّفات إعلانية داخل التطبيق: AppBrain يربط التطبيق بحساب
- * المطوّر بعد نشره على Google Play وإضافته من لوحة AppBrain، والربح
- * يكون من مستخدمي أجهزة عليها Google Play. قبل النشر والربط لا ربح.
+ * لا Splash ولا Return Ads. المعرّف ووضع الاختبار في AdsConfig فقط.
  */
 public final class AdsManager {
     public static final String PREFS = "manuda_settings";
     public static final String KEY_ADS_ENABLED = "ads_enabled";
     private static final long INTERSTITIAL_MIN_INTERVAL_MS = 45_000;
+    private static boolean sdkInitialized;
 
     private final Activity activity;
     private final SharedPreferences prefs;
-    private AppBrainBanner bannerView;
-    private InterstitialBuilder interstitial;
+    private Banner bannerView;
+    private StartAppAd interstitial;
+    private boolean interstitialReady;
     private long lastInterstitialShownAt;
 
     public AdsManager(Activity activity) {
@@ -47,45 +48,70 @@ public final class AdsManager {
 
     public boolean isEnabled() { return prefs.getBoolean(KEY_ADS_ENABLED, true); }
 
-    /** يركّب بانر AppBrain أسفل الشاشة ويحمّل البيني مسبقاً في الخلفية. */
-    public void attachBanner(ViewGroup container) {
+    /** يهيئ SDK مرة واحدة، ثم يركّب البانر ويحمّل البيني في الخلفية. */
+    public void attachBanner(final ViewGroup container) {
         if (!isEnabled() || container == null) return;
-        bannerView = new AppBrainBanner(activity);
-        bannerView.setAdId(AdId.HOME_SCREEN);
+        if (sdkInitialized) {
+            showBanner(container);
+            preloadInterstitial();
+            return;
+        }
+        StartAppSDK.setTestAdsEnabled(AdsConfig.TEST_ADS);
+        StartAppSDK.initParams(activity, AdsConfig.STARTIO_APP_ID)
+                .setReturnAdsEnabled(false)
+                .setCallback(() -> activity.runOnUiThread(() -> {
+                    sdkInitialized = true;
+                    if (isEnabled() && !activity.isFinishing()) {
+                        showBanner(container);
+                        preloadInterstitial();
+                    }
+                }))
+                .init();
+    }
+
+    private void showBanner(ViewGroup container) {
+        bannerView = new Banner(activity);
         bannerView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         container.removeAllViews();
         container.addView(bannerView);
-        bannerView.requestAd();
-        preloadInterstitial();
     }
 
     private void preloadInterstitial() {
-        if (!isEnabled()) return;
-        interstitial = InterstitialBuilder.create()
-                .setAdId(AdId.LEVEL_COMPLETE)
-                .setOnDoneCallback(() -> {
-                    // بعد إغلاق البيني نحمّل واحداً جديداً للجولة التالية.
-                    if (isEnabled() && interstitial != null) {
-                        interstitial.preload(activity);
-                    }
-                })
-                .preload(activity);
+        if (!isEnabled() || interstitial != null) return;
+        interstitial = new StartAppAd(activity);
+        interstitial.loadAd(new AdEventListener() {
+            @Override public void onReceiveAd(Ad ad) { interstitialReady = true; }
+            @Override public void onFailedToReceiveAd(Ad ad) {
+                interstitialReady = false;
+                interstitial = null;
+            }
+        });
     }
 
     /** يُنادى فقط بعد انتهاء جولة وقرار اللاعب، أبداً أثناء الأسئلة. */
     public void roundFinished() {
-        if (!isEnabled() || interstitial == null) return;
+        if (!isEnabled()) return;
         long now = System.currentTimeMillis();
         if (now - lastInterstitialShownAt < INTERSTITIAL_MIN_INTERVAL_MS) return;
-        if (interstitial.show(activity)) {
+        if (interstitial != null && interstitialReady && interstitial.showAd()) {
             lastInterstitialShownAt = now;
+            interstitial = null;
+            interstitialReady = false;
+            preloadInterstitial();
+        } else {
+            preloadInterstitial();
         }
     }
 
-    public void pause() { /* AppBrain يدير دورة حياة البانر بنفسه. */ }
-    public void resume() { /* AppBrain يدير دورة حياة البانر بنفسه. */ }
+    public void pause() {
+        if (interstitial != null) interstitial.onPause();
+    }
+
+    public void resume() {
+        if (interstitial != null) interstitial.onResume();
+    }
 
     public void destroy() {
         if (bannerView != null) {
@@ -95,5 +121,6 @@ public final class AdsManager {
             bannerView = null;
         }
         interstitial = null;
+        interstitialReady = false;
     }
 }

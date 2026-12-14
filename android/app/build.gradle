@@ -11,8 +11,8 @@ android {
         // حد أدنى منخفض ليتثبت على أوسع إصدارات أندرويد (5.0 فأحدث)
         minSdk 23
         targetSdk 35
-        versionCode 5
-        versionName "3.0.0"
+        versionCode 6
+        versionName "3.0.1"
 
         buildConfigField "String", "API_BASE_URL", "\"https://manu-da-game.onrender.com\""
     }
@@ -58,8 +58,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
-    // AppBrain SDK الرسمي من Maven Central (بانر + بيني) — يتطلب minSdk 23
-    implementation "com.appbrain:appbrain-sdk:18.20"
+    // Start.io SDK الرسمي من Maven Central (بانر + بيني) — يتطلب minSdk 23
+    implementation "com.startapp:inapp-sdk:5.5.2"
     implementation "androidx.appcompat:appcompat:1.7.1"
     implementation "com.google.android.material:material:1.13.0"
     implementation "androidx.recyclerview:recyclerview:1.4.0"

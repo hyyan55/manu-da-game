@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Manual Native build fallback (used when the Gradle daemon is unavailable
 # in the build environment): aapt2 + javac + d8/R8 + apksigner, same
-# sources/resources/signing as the Gradle build. Deps dir: /tmp/manuda-deps3
-# (populate with android/resolve-deps.py /tmp/manuda-deps3).
+# sources/resources/signing as the Gradle build. Deps dir: /tmp/manuda-deps4
+# (populate with android/resolve-deps.py /tmp/manuda-deps4).
 """Manual Android build (aapt2 + javac + R8/d8 + apksigner) for ManuDa native.
 
 Used because the Gradle daemon channel is broken in this environment
@@ -17,11 +17,11 @@ ANDROID = os.path.join(ROOT, "android")
 SDK = os.path.expanduser("~/workspace/apk-tools/android-sdk")
 BT = os.path.join(SDK, "build-tools/35.0.0")
 JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
-DEPS = "/tmp/manuda-deps3"
+DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.0.0"
-VERSION_CODE = "5"
+VERSION_NAME = "3.0.1"
+VERSION_CODE = "6"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)
 
@@ -46,6 +46,7 @@ def selected_deps():
     return deps
 
 def main():
+    run([sys.executable, os.path.join(ANDROID, "generate-icons.py")])
     if os.path.isdir(BUILD):
         shutil.rmtree(BUILD)
     os.makedirs(BUILD)
@@ -77,10 +78,20 @@ def main():
     manifest_root = app_manifest.getroot()
     application = manifest_root.find("application")
     existing_perms = {el.get(f"{{{NS}}}name") for el in manifest_root.findall("uses-permission")}
+    existing_perm_decls = {el.get(f"{{{NS}}}name") for el in manifest_root.findall("permission")}
     existing_components = set()
+    removed_components = set()
+    TOOLS = "http://schemas.android.com/tools"
     for tag in ("activity", "service", "provider", "receiver", "meta-data"):
-        for el in application.findall(tag):
-            existing_components.add((tag, el.get(f"{{{NS}}}name")))
+        for el in list(application.findall(tag)):
+            key = (tag, el.get(f"{{{NS}}}name"))
+            if el.get(f"{{{TOOLS}}}node") == "remove":
+                # AGP manifest-merger directive (e.g. Start.io code init):
+                # drop the declaration and never merge the library copy.
+                removed_components.add(key)
+                application.remove(el)
+            else:
+                existing_components.add(key)
     for g, a, dest in aar_dirs:
         lib_manifest = os.path.join(dest, "AndroidManifest.xml")
         if not os.path.exists(lib_manifest):
@@ -94,14 +105,24 @@ def main():
             if name and name not in existing_perms:
                 manifest_root.insert(0, perm)
                 existing_perms.add(name)
+        for decl in lib_root.findall("permission"):
+            name = decl.get(f"{{{NS}}}name")
+            if name and name not in existing_perm_decls:
+                manifest_root.insert(0, decl)
+                existing_perm_decls.add(name)
         for queries in lib_root.findall("queries"):
             manifest_root.append(queries)
         lib_app = lib_root.find("application")
         if lib_app is None:
             continue
+        # Library <application> attributes AGP would merge (e.g.
+        # appComponentFactory from AndroidX core) — app values win.
+        for attr, value in lib_app.attrib.items():
+            if attr not in application.attrib:
+                application.set(attr, value)
         for child in list(lib_app):
             key = (child.tag, child.get(f"{{{NS}}}name"))
-            if key in existing_components:
+            if key in existing_components or key in removed_components:
                 continue
             existing_components.add(key)
             application.append(child)
@@ -239,10 +260,31 @@ public final class BuildConfig {{
                 path = os.path.join(dest, name)
                 if os.path.exists(path):
                     rules.append(open(path, errors="ignore").read())
+        # CRITICAL: AGP generates keep rules for every manifest component;
+        # this manual build must do the same. v3.0.0 kept only the three
+        # activities, so R8 obfuscated/removed the library providers
+        # (androidx.startup.InitializationProvider, AppBrainInitProvider)
+        # and Android crashed instantiating them before the first screen.
+        component_keeps = []
+        for tag in ("activity", "service", "provider", "receiver"):
+            for el in application.findall(tag):
+                name = el.get(f"{{{NS}}}name") or ""
+                if name.startswith("."):
+                    name = "com.hayyan.manuda" + name
+                if "." in name:
+                    component_keeps.append(f"-keep class {name} {{ *; }}")
+                for meta in el.findall("meta-data"):
+                    mname = meta.get(f"{{{NS}}}name") or ""
+                    if mname.count(".") >= 2 and " " not in mname:
+                        component_keeps.append(f"-keep class {mname} {{ *; }}")
+        rules.append("\n".join(sorted(set(component_keeps))))
         rules.append("""
 -keep class com.hayyan.manuda.ui.MainActivity { *; }
 -keep class com.hayyan.manuda.ui.AdminActivity { *; }
 -keep class com.hayyan.manuda.ui.AboutActivity { *; }
+-keep class * extends androidx.lifecycle.ViewModel { <init>(); }
+-keep class androidx.startup.InitializationProvider { *; }
+-keep class androidx.emoji2.text.EmojiCompatInitializer { *; }
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
@@ -282,6 +324,27 @@ public final class BuildConfig {{
                         rel = "lib/" + os.path.relpath(full, jni)
                         if rel not in z.namelist():
                             z.write(full, rel)
+    # 9b) Launch-crash guard: every manifest component class must exist
+    # in the dex under its manifest name (providers instantiate before
+    # the first screen; a missing one is an instant exit on open).
+    dex_bytes = b""
+    for f in sorted(os.listdir(dex_dir)):
+        if f.endswith(".dex"):
+            dex_bytes += open(os.path.join(dex_dir, f), "rb").read()
+    missing = []
+    for tag in ("activity", "service", "provider", "receiver"):
+        for el in application.findall(tag):
+            name = el.get(f"{{{NS}}}name") or ""
+            if name.startswith("."):
+                name = "com.hayyan.manuda" + name
+            if "." in name:
+                descriptor = ("L" + name.replace(".", "/") + ";").encode()
+                if descriptor not in dex_bytes:
+                    missing.append(name)
+    if missing:
+        raise SystemExit(f"manifest components missing from dex: {missing}")
+    print("launch guard ok: all manifest components present in dex")
+
     aligned = os.path.join(BUILD, "aligned.apk")
     run([os.path.join(BT, "zipalign"), "-f", "-p", "4", unsigned, aligned])
 

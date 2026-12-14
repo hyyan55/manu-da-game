@@ -45,7 +45,7 @@ public final class AboutActivity extends AppCompatActivity {
         privacyOptions.setVisibility(View.VISIBLE);
         privacyOptions.setOnClickListener(v -> startActivity(new Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://www.appbrain.com/docs/privacy/sdk-privacy"))));
+                Uri.parse("https://www.start.io/policy/privacy-policy/"))));
         findViewById(R.id.adminFromAboutButton).setOnClickListener(v ->
                 startActivity(new Intent(this, AdminActivity.class)));
     }

@@ -4,15 +4,22 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('appbrain sdk official, no admob, no ad ids in app', () => {
+test('start.io sdk official, single config, test ads until account verified', () => {
   const gradle = read('android/app/build.gradle');
-  assert.match(gradle, /com\.appbrain:appbrain-sdk:18\.20/);
+  assert.match(gradle, /com\.startapp:inapp-sdk:5\.5\.2/);
   assert.doesNotMatch(gradle, /play-services-ads|user-messaging-platform/);
   assert.match(gradle, /minSdk 23/);
   const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
-  assert.match(ads, /AppBrainBanner/);
-  assert.match(ads, /InterstitialBuilder\.create\(\)/);
-  assert.match(ads, /AdId\.LEVEL_COMPLETE/);
+  assert.match(ads, /new Banner\(activity\)/);
+  assert.match(ads, /new StartAppAd\(activity\)/);
+  assert.match(ads, /setReturnAdsEnabled\(false\)/);
+  const config = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsConfig.java');
+  assert.match(config, /STARTIO_APP_ID/);
+  assert.match(config, /TEST_ADS = true/);
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /SPLASH_ENABLED/);
+  assert.match(manifest, /RETURN_ADS_ENABLED/);
+  assert.doesNotMatch(gradle + ads, /appbrain/i);
   assert.doesNotMatch(ads, /ca-app-pub/);
   assert.ok(!fs.existsSync('android/admob.properties'));
 });
@@ -27,10 +34,10 @@ test('interstitial only after round end, never during questions', () => {
   assert.doesNotMatch(read('public/app.js'), /ManuDaAds/);
 });
 
-test('banner below game, privacy mentions appbrain, no webview in app code', () => {
+test('banner below game, privacy mentions start.io, no webview in app code', () => {
   assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer/);
-  assert.match(read('android/app/src/main/assets/privacy.txt'), /AppBrain/);
-  assert.match(read('android/app/src/main/assets/privacy.txt'), /appbrain\.com\/docs\/privacy\/sdk-privacy/);
+  assert.match(read('android/app/src/main/assets/privacy.txt'), /Start\.io/);
+  assert.match(read('android/app/src/main/assets/privacy.txt'), /start\.io\/policy\/privacy-policy/);
   for (const dir of ['ui', 'ads', 'data', 'model']) {
     for (const f of fs.readdirSync(`android/app/src/main/java/com/hayyan/manuda/${dir}`)) {
       const src = read(`android/app/src/main/java/com/hayyan/manuda/${dir}/${f}`);
