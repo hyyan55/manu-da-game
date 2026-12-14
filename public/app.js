@@ -4,7 +4,19 @@ const screens = ['start', 'question', 'announce', 'giveup'];
 let sessionId = null;
 let busy = false;
 
+const SPEECH = {
+  welcome: 'أهلاً بيك! فكّر في شخصية…',
+  thinking: 'خليني أفكّر…',
+  unsure: 'ما عارف؟ طيب، سؤال تاني',
+  happy: 'عرفتها! 🎉',
+  sad: 'غلبتني… علّمني هي منو',
+};
+function setMood(mood) {
+  document.body.dataset.mood = mood;
+  $('speech').textContent = SPEECH[mood] || '';
+}
 function show(name) {
+  document.body.dataset.screen = name;
   for (const s of screens) $('screen-' + s).hidden = s !== name;
 }
 function fail(msg) {
@@ -27,6 +39,7 @@ function render(step) {
   if (step.type === 'question') {
     $('qnum').textContent = 'السؤال ' + step.questionNumber;
     $('question').textContent = step.text;
+    if (document.body.dataset.mood !== 'unsure') setMood('thinking');
     show('question');
   } else if (step.type === 'announce') {
     $('announce-text').textContent = step.message;
@@ -35,10 +48,12 @@ function render(step) {
     img.src = step.character.photoUrl || 'default-avatar.svg';
     img.alt = step.character.name;
     img.onerror = () => { img.onerror = null; img.src = 'default-avatar.svg'; };
+    setMood('happy');
     show('announce');
   } else if (step.type === 'give_up') {
     $('learn-msg').textContent = '';
     $('learn-name').value = '';
+    setMood('sad');
     show('giveup');
   }
 }
@@ -64,6 +79,10 @@ $('btn-again2').addEventListener('click', () => guard(start));
 $('btn-restart').addEventListener('click', () => guard(start));
 document.querySelectorAll('[data-answer]').forEach((btn) => {
   btn.addEventListener('click', () => guard(async () => {
+    if (btn.dataset.answer === 'dont_know') {
+      setMood('unsure');
+      setTimeout(() => { if (document.body.dataset.screen === 'question') setMood('thinking'); }, 1600);
+    }
     render(await api(`/api/sessions/${sessionId}/answer`, { answer: btn.dataset.answer }));
   }));
 });
@@ -76,4 +95,5 @@ $('btn-learn').addEventListener('click', () => guard(async () => {
   const res = await api('/api/learn', { name });
   $('learn-msg').textContent = res.message;
 }));
+setMood('welcome');
 show('start');
