@@ -47,8 +47,10 @@ final class AdsterraAds {
         container.removeAllViews();
         container.addView(web);
         if (diag != null) diag.onDiag("Adsterra banner loading 320x50");
-        web.loadDataWithBaseURL("https://manu-da-game.onrender.com/",
-                page(AdsConfig.ADSTERRA_BANNER_CODE), "text/html", "UTF-8", null);
+        // صفحة حقيقية على نطاق الموقع المعتمد في Adsterra، لا صفحة
+        // داخلية: الشبكة تتحقق من نطاق الصفحة، والصفحة الداخلية
+        // تُحمَّل فارغة بلا إعلان كما ظهر على هاتف المستخدم.
+        web.loadUrl(AdsConfig.ADSTERRA_BANNER_URL);
         return true;
     }
 
@@ -82,8 +84,7 @@ final class AdsterraAds {
         dialog.show();
         String code = AdsConfig.ADSTERRA_INTERSTITIAL_CODE;
         if (code != null && !code.trim().isEmpty()) {
-            web.loadDataWithBaseURL("https://manu-da-game.onrender.com/",
-                    page(code), "text/html", "UTF-8", null);
+            web.loadUrl(AdsConfig.ADSTERRA_INTERSTITIAL_URL);
         } else {
             web.loadUrl(AdsConfig.ADSTERRA_SMARTLINK_URL.trim());
         }
@@ -114,7 +115,13 @@ final class AdsterraAds {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "Adsterra page finished: " + url);
-                if (diag != null) diag.onDiag("Adsterra banner page loaded");
+                if (diag != null) {
+                    diag.onDiag("Adsterra banner page loaded");
+                    // تحقق فعلي بعد ثوانٍ: هل بُني إطار إعلان داخل الصفحة؟
+                    view.postDelayed(() -> view.evaluateJavascript(
+                            "document.querySelectorAll('iframe').length",
+                            value -> diag.onDiag("Adsterra banner iframes=" + value)), 4000);
+                }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request,
                                                   WebResourceError error) {
@@ -128,14 +135,6 @@ final class AdsterraAds {
         return web;
     }
 
-    private static String page(String adCode) {
-        return "<!doctype html><html><head><meta charset=\"utf-8\">"
-                + "<meta name=\"viewport\" content=\"width=320,initial-scale=1\">"
-                + "<style>html,body{margin:0;padding:0;width:320px;height:50px;"
-                + "overflow:hidden;background:transparent}"
-                + "body{display:flex;justify-content:center;align-items:center}</style>"
-                + "</head><body>" + adCode + "</body></html>";
-    }
 
     private static int dp(Activity activity, int value) {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);

@@ -3,8 +3,8 @@ package com.hayyan.manuda.ads;
 /**
  * المكان الوحيد لإعدادات الإعلانات.
  *
- * Start.io هي الشبكة الأساسية. Adsterra احتياطية عند غياب إعلان
- * Start.io، وهي بلا SDK أندرويد: أكوادها JavaScript ورابط Smartlink.
+ * Adsterra هي الشبكة الأساسية بقرار المستخدم، وStart.io احتياطية
+ * عند غياب إعلان Adsterra، وهي بلا SDK أندرويد: أكوادها JavaScript ورابط Smartlink.
  *
  * بعد تسجيل الناشر وإنشاء المناطق في Adsterra، املأ الحقول الثلاثة
  * التالية فقط من لوحتها ثم أعد البناء. تركها فارغة يعطّل Adsterra
@@ -23,6 +23,12 @@ public final class AdsConfig {
      * Interstitial مستقلة في قائمة وحدات Adsterra الرسمية الحالية.
      */
     public static final String ADSTERRA_INTERSTITIAL_CODE = "<script>atOptions={'key':'fc3e3d33662b561734446f87dd176f2d','format':'iframe','height':250,'width':300,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bauval.org/22/fc3e3d33662b561734446f87dd176f2d\"></script><script data-cfasync=\"false\" src=\"https://bauval.org/14/06a431be6580740ef4e1838a75c60cb0\"></script>";
+
+    /** صفحتا الإعلان المستضافتان على نطاق الموقع المعتمد في Adsterra. */
+    public static final String ADSTERRA_BANNER_URL =
+            "https://manu-da-game.onrender.com/ad-banner.html";
+    public static final String ADSTERRA_INTERSTITIAL_URL =
+            "https://manu-da-game.onrender.com/ad-interstitial.html";
 
     /** رابط Smartlink كاملاً، بديل اختياري إن لم يُملأ كود البيني. */
     public static final String ADSTERRA_SMARTLINK_URL = "https://araplhn.org/4/ba331b8e85d97e149756c98b2c1847da";

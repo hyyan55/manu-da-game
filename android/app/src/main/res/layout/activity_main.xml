@@ -13,19 +13,19 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_horizontal" android:orientation="vertical"
             android:paddingStart="14dp" android:paddingEnd="14dp"
-            android:paddingTop="44dp" android:paddingBottom="10dp">
+            android:paddingTop="36dp" android:paddingBottom="10dp">
 
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:gravity="center_vertical" android:orientation="horizontal">
-                <FrameLayout android:layout_width="52dp" android:layout_height="52dp"
+                <FrameLayout android:layout_width="52dp" android:layout_height="50dp"
                     android:background="@drawable/bg_bubble" android:padding="4dp">
                     <ImageView android:id="@+id/logoImage" android:layout_width="44dp"
                         android:layout_height="44dp" android:layout_gravity="center"
                         android:contentDescription="شعار منو ده؟" android:scaleType="fitCenter"/>
                 </FrameLayout>
-                <TextView style="@style/TitleText" android:layout_width="wrap_content"
+                <TextView android:id="@+id/titleText" style="@style/TitleText" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:layout_marginStart="10dp"
-                    android:text="منو ده؟" android:textSize="40sp"/>
+                    android:text="منو ده؟" android:textSize="43sp"/>
             </LinearLayout>
             <TextView style="@style/BodyText" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="خمّن الشخصية السودانية"
@@ -73,24 +73,24 @@
                         android:orientation="vertical" android:padding="8dp"
                         android:visibility="gone">
                         <Button android:id="@+id/answerYes" style="@style/BodyText"
-                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_width="match_parent" android:layout_height="50dp"
                             android:background="@drawable/bg_answer" android:text="نعم"
                             android:textColor="@color/green_dark" android:textSize="19sp"
                             android:textStyle="bold"/>
                         <Button android:id="@+id/answerNo" style="@style/BodyText"
-                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_width="match_parent" android:layout_height="50dp"
                             android:background="@drawable/bg_answer" android:text="لا"
                             android:textSize="19sp"/>
                         <Button android:id="@+id/answerDontKnow" style="@style/BodyText"
-                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_width="match_parent" android:layout_height="50dp"
                             android:background="@drawable/bg_answer" android:text="ما عارف"
                             android:textColor="@color/ink_soft" android:textSize="19sp"/>
                         <Button android:id="@+id/answerProbablyYes" style="@style/BodyText"
-                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_width="match_parent" android:layout_height="50dp"
                             android:background="@drawable/bg_answer" android:text="غالباً نعم"
                             android:textColor="@color/ink_soft" android:textSize="19sp"/>
                         <Button android:id="@+id/answerProbablyNo" style="@style/BodyText"
-                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_width="match_parent" android:layout_height="50dp"
                             android:background="@drawable/bg_answer" android:text="غالباً لا"
                             android:textColor="@color/ink_soft" android:textSize="19sp"/>
                         <LinearLayout android:layout_width="match_parent"
@@ -187,7 +187,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <ImageView android:id="@+id/genieImage" android:layout_width="166dp"
+                <ImageView android:id="@+id/genieImage" android:elevation="10dp" android:layout_width="166dp"
                     android:layout_height="320dp" android:contentDescription="الجنّي السوداني"
                     android:scaleType="fitCenter"/>
             </LinearLayout>
@@ -207,7 +207,7 @@
                     app:backgroundTint="@color/green" app:cornerRadius="999dp"/>
                 <TextView style="@style/BodyText" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                    android:text="شخصيات سودانية بصورها" android:textColor="@color/navy"
+                    android:text="١٧٨ شخصية سودانية بصورها" android:textColor="@color/navy"
                     android:textSize="15sp" android:textStyle="bold"/>
                 <com.google.android.material.button.MaterialButton android:id="@+id/aboutButton"
                     style="@style/Widget.Material3.Button.OutlinedButton"

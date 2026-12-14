@@ -45,9 +45,9 @@ test('adaptive icon foreground exists at every density, no monochrome', () => {
 });
 
 test('version is bumped consistently for the fix release', () => {
-  assert.match(read('app/build.gradle'), /versionCode 15/);
-  assert.match(read('app/build.gradle'), /versionName "3\.1\.0"/);
-  assert.match(read('build-native.py'), /VERSION_NAME = "3\.1\.0"/);
+  assert.match(read('app/build.gradle'), /versionCode 16/);
+  assert.match(read('app/build.gradle'), /versionName "3\.1\.1"/);
+  assert.match(read('build-native.py'), /VERSION_NAME = "3\.1\.1"/);
   assert.match(read('build-native.py'), /VERSION_CODE = "15"/);
 });
 

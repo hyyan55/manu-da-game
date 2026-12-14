@@ -369,6 +369,9 @@ public final class MainActivity extends AppCompatActivity {
             lp.height = genieH;
             genieImage.setLayoutParams(lp);
         }
+        // عنوان الموقع: أكبر في شاشة البداية (2.7rem) وأصغر بعدها (2.15rem)
+        ((TextView) findViewById(R.id.titleText))
+                .setTextSize("start".equals(screen) ? 43 : 34);
         questionBox.setVisibility(question ? View.VISIBLE : View.GONE);
         speechText.setVisibility(question ? View.GONE : View.VISIBLE);
     }
