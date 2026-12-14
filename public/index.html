@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07332a">
+<meta name="theme-color" content="#8fc1ea">
 <title>منو ده؟ — لعبة تخمين الشخصيات السودانية</title>
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/char-welcome.svg">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-logo"><img src="assets/logo.svg" alt="شعار منو ده؟" width="40" height="40"></span><h1>منو ده؟</h1></div>
+    <div class="brand"><span class="brand-logo"><img src="assets/logo.svg" alt="شعار منو ده؟" width="44" height="44"></span><h1>منو ده؟</h1></div>
     <p class="tagline">خمّن الشخصية السودانية</p>
   </header>
 
-  <div class="stage">
+  <div class="scene">
     <figure class="portrait" aria-hidden="true">
       <img class="face f-welcome" src="assets/char-welcome.svg" alt="" width="400" height="771">
       <img class="face f-thinking" src="assets/char-thinking.svg" alt="" width="400" height="771" loading="lazy">
@@ -27,57 +27,57 @@
       <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" width="400" height="771" loading="lazy">
     </figure>
     <p class="speech" id="speech">أهلاً بيك! فكّر في شخصية…</p>
+
+    <section id="screen-start" class="panel start-panel">
+      <p class="lead bubble-lead">فكّر في شخصية سودانية مشهورة، وأنا حأخمّنها بأسئلة بسيطة.</p>
+      <button id="btn-start" class="primary big play">العب</button>
+      <p class="hint">١٧٨ شخصية سودانية بصورها</p>
+    </section>
+
+    <section id="screen-question" class="panel question-panel" hidden>
+      <div class="qbox">
+        <p class="qnum" id="qnum" aria-label="رقم السؤال"></p>
+        <p class="question" id="question"></p>
+        <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
+      </div>
+      <div class="answers">
+        <button data-answer="yes" class="ans-yes">نعم</button>
+        <button data-answer="no" class="ans-no">لا</button>
+        <button data-answer="dont_know" class="ans-dk">ما عارف</button>
+        <button data-answer="probably_yes" class="ans-pyes">غالباً نعم</button>
+        <button data-answer="probably_no" class="ans-pno">غالباً لا</button>
+      </div>
+      <div class="row">
+        <button id="btn-undo" class="ghost">تراجع</button>
+        <button id="btn-restart" class="ghost">لعبة جديدة</button>
+      </div>
+    </section>
+
+    <section id="screen-announce" class="panel announce-panel" hidden>
+      <div class="photo-frame"><img id="announce-photo" class="photo" alt="" width="164" height="205"></div>
+      <p class="announce" id="announce-text"></p>
+      <p class="field" id="announce-field"></p>
+      <div class="row announce-actions" id="announce-actions">
+        <button id="btn-correct" class="ans-yes big">صح!</button>
+        <button id="btn-wrong" class="wrong big">غلط، كمّل</button>
+      </div>
+      <button id="btn-again" class="primary big" hidden>العب تاني</button>
+    </section>
+
+    <section id="screen-giveup" class="panel giveup-panel" hidden>
+      <p class="announce">غلبتني المرة دي</p>
+      <p class="lead">كانت منو؟ اكتب اسمها عشان أتعلمها.</p>
+      <input id="learn-name" type="text" maxlength="80" placeholder="اسم الشخصية" autocomplete="off">
+      <button id="btn-learn" class="primary big">علّمني</button>
+      <p class="lead learn-msg" id="learn-msg"></p>
+      <button id="btn-again2" class="ghost">العب تاني</button>
+    </section>
   </div>
-
-  <section id="screen-start" class="panel">
-    <p class="lead">فكّر في شخصية سودانية مشهورة، وأنا حأخمّنها بأسئلة بسيطة.</p>
-    <button id="btn-start" class="primary big">ابدأ اللعب</button>
-    <p class="hint">١٧٨ شخصية سودانية بصورها</p>
-  </section>
-
-  <section id="screen-question" class="panel" hidden>
-    <div class="qhead">
-      <p class="qnum" id="qnum"></p>
-      <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
-    </div>
-    <p class="question" id="question"></p>
-    <div class="answers">
-      <button data-answer="yes" class="ans-yes">نعم</button>
-      <button data-answer="no" class="ans-no">لا</button>
-      <button data-answer="probably_yes" class="ans-pyes">غالباً نعم</button>
-      <button data-answer="probably_no" class="ans-pno">غالباً لا</button>
-      <button data-answer="dont_know" class="wide">ما عارف</button>
-    </div>
-    <div class="row">
-      <button id="btn-undo" class="ghost">تراجع</button>
-      <button id="btn-restart" class="ghost">لعبة جديدة</button>
-    </div>
-  </section>
-
-  <section id="screen-announce" class="panel announce-panel" hidden>
-    <div class="photo-frame"><img id="announce-photo" class="photo" alt="" width="164" height="205"></div>
-    <p class="announce" id="announce-text"></p>
-    <p class="field" id="announce-field"></p>
-    <div class="row announce-actions" id="announce-actions">
-      <button id="btn-correct" class="ans-yes big">صح!</button>
-      <button id="btn-wrong" class="wrong big">غلط، كمّل</button>
-    </div>
-    <button id="btn-again" class="primary big" hidden>العب تاني</button>
-  </section>
-
-  <section id="screen-giveup" class="panel" hidden>
-    <p class="announce">غلبتني المرة دي</p>
-    <p class="lead">كانت منو؟ اكتب اسمها عشان أتعلمها.</p>
-    <input id="learn-name" type="text" maxlength="80" placeholder="اسم الشخصية" autocomplete="off">
-    <button id="btn-learn" class="primary big">علّمني</button>
-    <p class="lead learn-msg" id="learn-msg"></p>
-    <button id="btn-again2" class="ghost">العب تاني</button>
-  </section>
 
   <p class="error" id="error" hidden></p>
   <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
 <script src="session-client.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
