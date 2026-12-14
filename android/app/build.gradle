@@ -11,8 +11,8 @@ android {
         // حد أدنى منخفض ليتثبت على أوسع إصدارات أندرويد (5.0 فأحدث)
         minSdk 23
         targetSdk 35
-        versionCode 13
-        versionName "3.0.8"
+        versionCode 14
+        versionName "3.0.9"
 
         buildConfigField "String", "API_BASE_URL", "\"https://manu-da-game.onrender.com\""
     }

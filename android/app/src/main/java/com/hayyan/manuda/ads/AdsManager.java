@@ -41,6 +41,7 @@ public final class AdsManager {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ViewGroup bannerContainer;
     private boolean bannerLoaded;
+    private boolean adsterraBannerShown;
     private StartAppAd interstitial;
     private boolean interstitialReady;
     private long lastInterstitialShownAt;
@@ -132,13 +133,24 @@ public final class AdsManager {
                         bannerContainer.removeAllViews();
                         bannerContainer.addView(adView);
                         bannerLoaded = true;
+                        adsterraBannerShown = false;
                         Log.i(TAG, "banner loaded");
                     } else {
                         Log.e(TAG, "banner request failed: " + error + ", retrying");
                         saveDiag("banner request failed: " + error);
+                        showAdsterraBannerFallback();
                         handler.postDelayed(this::loadBanner, BANNER_RETRY_MS);
                     }
                 }));
+    }
+
+    private void showAdsterraBannerFallback() {
+        if (destroyed || bannerLoaded || adsterraBannerShown || bannerContainer == null) return;
+        if (AdsterraAds.showBanner(activity, bannerContainer)) {
+            adsterraBannerShown = true;
+            Log.i(TAG, "Adsterra fallback banner shown");
+            saveDiag("Adsterra fallback banner shown");
+        }
     }
 
     private void preloadInterstitial() {
@@ -168,6 +180,11 @@ public final class AdsManager {
             lastInterstitialShownAt = now;
             interstitial = null;
             interstitialReady = false;
+            preloadInterstitial();
+        } else if (AdsterraAds.showInterstitial(activity)) {
+            lastInterstitialShownAt = now;
+            Log.i(TAG, "Adsterra fallback interstitial shown");
+            saveDiag("Adsterra fallback interstitial shown");
             preloadInterstitial();
         } else {
             preloadInterstitial();

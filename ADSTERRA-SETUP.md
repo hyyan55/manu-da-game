@@ -1,0 +1,54 @@
+# Adsterra احتياطية — خطوات التفعيل
+
+الكود جاهز في التطبيق (v3.0.9): بانر Adsterra يظهر عند فشل بانر
+Start.io، وبينيها بعد الجولة فقط عند غياب بيني Start.io، بحد مرة
+كل 45 ثانية. بلا معرّفات لا يعمل شيء منها.
+
+## 1. تسجيل الناشر
+1. ادخل adsterra.com ← Sign Up ← Get Started as a Publisher.
+2. املأ: البريد، الاسم الكامل، اسم الدخول، كلمة مرور (6+ حروف
+   وأرقام ورموز)، وسيلة تواصل (Messenger)، وبلد الإقامة: Sudan.
+3. وافق على الشروط واضغط Sign Up، ثم افتح بريدك واضغط
+   Confirm e-mail في رسالة «Complete your registration as a Publisher».
+4. سجّل الدخول إلى لوحة الناشر.
+
+## 2. إضافة الموقع والمناطق
+1. Websites ← Add Website.
+2. النطاق فقط: `manu-da-game.onrender.com`
+3. الفئة: الأقرب للألعاب/الترفيه (Games/Entertainment إن ظهرت).
+4. **Adult ads: اتركها مطفأة (OFF) تماماً.**
+5. اختر الوحدات: Banner (مقاس 320x50) + Popunder أو Social Bar.
+   لا توجد صيغة Interstitial مستقلة في قائمة Adsterra الرسمية؛
+   Popunder/Social Bar هو بديل البيني هنا.
+6. Add، وانتظر الموافقة (عادة دقائق، ويصلك بريد).
+7. أنشئ Smartlink أيضاً: Smartlink ← Add Smartlink، وانتظر Active
+   ثم Copy.
+8. راسل دعم Adsterra من اللوحة قبل التفعيل: اطلب حظر فئات
+   المقامرة والمواعدة والعملات المشفرة وأي محتوى غير آمن للعائلة،
+   وأخبرهم صراحة أن العرض داخل تطبيق أندرويد مرتبط بنطاق اللعبة،
+   وخذ موافقتهم الكتابية. الضبط الموثق رسمياً في اللوحة هو مفتاح
+   Adult ads فقط؛ بقية الفئات تُطلب من الدعم.
+
+## 3. ملء المعرّفات (مكان واحد)
+في `android/app/src/main/java/com/hayyan/manuda/ads/AdsConfig.java`:
+- `ADSTERRA_BANNER_CODE`: كود منطقة Banner 320x50 كاملاً.
+- `ADSTERRA_INTERSTITIAL_CODE`: كود Popunder/Social Bar كاملاً.
+- `ADSTERRA_SMARTLINK_URL`: رابط Smartlink (بديل إن لم يُملأ الكود).
+انسخ الأكواد كما هي من اللوحة (Get Code)، مع تهريب علامات التنصيص
+داخل نص Java، ثم أعد البناء الرسمي ووقّع بنفس المفتاح.
+
+## 4. الدفع PayPal
+1. Payout information ← اختر البلد Sudan.
+2. Choose method ← PayPal by Hyperwallet (إن ظهرت؛ غيابها يعني
+   غير مدعومة لبلدك في حسابك).
+3. Account type: Individual، املأ الحقول، Save، أدخل رمز التحقق،
+   ثم بريد PayPal واضغط Submit.
+4. الحد الأدنى 25 دولاراً والرسوم 0.65 دولار، والدفع تلقائي مرتين
+   شهرياً بنظام NET15 بعد بلوغ الحد.
+
+## مصادر رسمية
+- التسجيل: https://help-publishers.adsterra.com/en/articles/5056266-signing-up-as-a-publisher
+- إضافة موقع: https://help-publishers.adsterra.com/en/articles/5056373-adding-a-website
+- اختيار الوحدة: https://help-publishers.adsterra.com/en/articles/5210727-selecting-the-right-ad-unit
+- تركيب الأكواد وSmartlink: https://help-publishers.adsterra.com/en/articles/5210780-adding-ads-to-a-static-html-site
+- PayPal: https://help-publishers.adsterra.com/en/articles/6141418-receiving-payouts-through-paypal-by-hyperwallet

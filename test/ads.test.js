@@ -38,18 +38,30 @@ test('interstitial only after round end, never during questions', () => {
   assert.doesNotMatch(read('public/app.js'), /ManuDaAds/);
 });
 
-test('banner below game, privacy mentions start.io, no webview in app code', () => {
+test('banner below game, privacy mentions ads, webview confined to Adsterra fallback', () => {
   assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer/);
   assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer[\s\S]*?50dp/);
-  assert.match(read('android/app/src/main/java/com/hayyan/manuda/ManuDaApplication.java'), /AdsManager\.initSdk\(this\)/);
+  assert.match(read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java'), /AdsManager\.initSdk\(this\);[\s\S]*?setContentView/);
   assert.doesNotMatch(read('android/app/src/main/res/layout/activity_about.xml'), /adsSwitch|adminFromAbout/);
   assert.doesNotMatch(read('android/app/src/main/res/layout/activity_main.xml'), /adminButton|genieUnder|maxLines/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /Start\.io/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /start\.io\/policy\/privacy-policy/);
+  // Adsterra has no Android SDK: its official JS codes run in a WebView
+  // confined to AdsterraAds.java only; the game itself stays Native.
   for (const dir of ['ui', 'ads', 'data', 'model']) {
     for (const f of fs.readdirSync(`android/app/src/main/java/com/hayyan/manuda/${dir}`)) {
+      if (f === 'AdsterraAds.java') continue;
       const src = read(`android/app/src/main/java/com/hayyan/manuda/${dir}/${f}`);
       assert.doesNotMatch(src, /android\.webkit|WebView|loadUrl|JavascriptInterface/, f);
     }
   }
+  const config = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsConfig.java');
+  assert.match(config, /7c5831aeb772d760943692f3c37b93ad/);
+  assert.match(config, /fc3e3d33662b561734446f87dd176f2d/);
+  assert.match(config, /06a431be6580740ef4e1838a75c60cb0/);
+  assert.match(config, /araplhn\.org\/4\/ba331b8e85d97e149756c98b2c1847da/);
+  const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
+  assert.match(ads, /showAdsterraBannerFallback\(\)/);
+  assert.match(ads, /AdsterraAds\.showInterstitial\(activity\)/);
+  assert.match(read('android/app/src/main/assets/privacy.txt'), /Adsterra/);
 });
