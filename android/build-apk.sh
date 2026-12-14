@@ -10,7 +10,7 @@
 # Start.io App ID is configured in AdsConfig.java; test ads are off
 # for the production build.
 # Run bundle-assets.py first for the full bundled-assets build.
-# Output: ../manu-da-v3.0.3.apk + .sha256
+# Output: ../manu-da-v3.0.4.apk + .sha256
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -19,7 +19,7 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/apk-tools/android-sdk}"
 export JAVA_HOME ANDROID_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/35.0.0"
-VERSION_NAME="3.0.3"
+VERSION_NAME="3.0.4"
 OUT="../manu-da-v${VERSION_NAME}.apk"
 
 GRADLE_BIN="${GRADLE_BIN:-}"

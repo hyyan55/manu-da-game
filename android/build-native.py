@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Manual Native build fallback (used when the Gradle daemon is unavailable
-# in the build environment): aapt2 + javac + d8/R8 + apksigner, same
+# in the build environment): aapt2 + javac + d8 (no R8) + apksigner, same
 # sources/resources/signing as the Gradle build. Deps dir: /tmp/manuda-deps4
 # (populate with android/resolve-deps.py /tmp/manuda-deps4).
-"""Manual Android build (aapt2 + javac + R8/d8 + apksigner) for ManuDa native.
+"""Manual Android build (aapt2 + javac + d8, no R8, + apksigner) for ManuDa native.
 
 Used because the Gradle daemon channel is broken in this environment
 (client receives a corrupted daemon message). The Gradle project remains
@@ -20,8 +20,8 @@ JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
 DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.0.3"
-VERSION_CODE = "8"
+VERSION_NAME = "3.0.4"
+VERSION_CODE = "9"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)
 
@@ -320,7 +320,7 @@ public final class BuildConfig {{
     print(f"reflective-name guard set: {len(layout_views)} layout views, "
           f"{len(app_attr_classes)} application classes")
 
-    # 8) Dex: R8 shrink+obfuscate for release, d8 for debug
+    # 8) Dex: d8 only, no R8/minify/shrink/obfuscation
     dex_dir = os.path.join(BUILD, "dex")
     os.makedirs(dex_dir)
     class_jar = os.path.join(BUILD, "app-classes.jar")
@@ -329,71 +329,14 @@ public final class BuildConfig {{
             for f in files:
                 full = os.path.join(dirpath, f)
                 z.write(full, os.path.relpath(full, classes_dir))
-    if RELEASE:
-        keep = os.path.join(BUILD, "keep-rules.pro")
-        rules = [open(os.path.join(ANDROID, "proguard-rules.pro")).read()]
-        # Consumer rules shipped inside AARs
-        for g, a, dest in aar_dirs:
-            for name in ("proguard.txt", "consumer-rules.pro"):
-                path = os.path.join(dest, name)
-                if os.path.exists(path):
-                    rules.append(open(path, errors="ignore").read())
-        # CRITICAL: AGP generates keep rules for every manifest component;
-        # this manual build must do the same. v3.0.0 kept only the three
-        # activities, so R8 obfuscated/removed the library providers
-        # (androidx.startup.InitializationProvider, StartAppInitProvider)
-        # and Android crashed instantiating them before the first screen.
-        component_keeps = []
-        for tag in ("activity", "service", "provider", "receiver"):
-            for el in application.findall(tag):
-                name = el.get(f"{{{NS}}}name") or ""
-                if name.startswith("."):
-                    name = "com.hayyan.manuda" + name
-                if "." in name:
-                    component_keeps.append(f"-keep class {name} {{ *; }}")
-                for meta in el.findall("meta-data"):
-                    mname = meta.get(f"{{{NS}}}name") or ""
-                    if mname.count(".") >= 2 and " " not in mname:
-                        component_keeps.append(f"-keep class {mname} {{ *; }}")
-        for name in sorted(reflective_names):
-            component_keeps.append(f"-keep class {name} {{ *; }}")
-        rules.append("\n".join(sorted(set(component_keeps))))
-        rules.append("""
--keep class com.hayyan.manuda.ui.MainActivity { *; }
--keep class com.hayyan.manuda.ui.AdminActivity { *; }
--keep class com.hayyan.manuda.ui.AboutActivity { *; }
--keep class com.hayyan.manuda.ui.CrashActivity { *; }
--keep class com.hayyan.manuda.ManuDaApplication { *; }
--keep class androidx.core.app.CoreComponentFactory { *; }
--keep class * extends android.view.View {
-    <init>(android.content.Context, android.util.AttributeSet);
-    <init>(android.content.Context, android.util.AttributeSet, int);
-}
--keep class * extends androidx.lifecycle.ViewModel { <init>(); }
--keep class androidx.startup.InitializationProvider { *; }
--keep class androidx.emoji2.text.EmojiCompatInitializer { *; }
--dontwarn org.conscrypt.**
--dontwarn org.bouncycastle.**
--dontwarn org.openjsse.**
--dontwarn javax.annotation.**
--dontwarn org.checkerframework.**
--dontwarn com.google.errorprone.annotations.**
--dontwarn org.codehaus.mojo.animal_sniffer.**
--dontwarn java.lang.invoke.StringConcatFactory
-""")
-        open(keep, "w").write("\n".join(rules))
-        cmd = [os.path.join(JAVA_HOME, "bin/java"), "-Xmx2g", "-cp",
-               os.path.join(SDK, "cmdline-tools/latest/lib/r8.jar"),
-               "com.android.tools.r8.R8",
-               "--release", "--min-api", "23",
-               "--lib", os.path.join(SDK, "platforms/android-35/android.jar"),
-               "--pg-conf", keep,
-               "--output", dex_dir, class_jar] + jars
-        run(cmd)
-    else:
-        run([os.path.join(BT, "d8"), "--min-api", "23",
-             "--lib", os.path.join(SDK, "platforms/android-35/android.jar"),
-             "--output", dex_dir, class_jar] + jars)
+    # v3.0.4: NO minify/shrink/obfuscate at all. Three releases died
+    # from manual-build R8 renaming/removing name-instantiated
+    # classes; d8 keeps every class under its real name, excluding
+    # R8 entirely as a cause. Release differs from debug only in
+    # BuildConfig.DEBUG=false and signing.
+    run([os.path.join(BT, "d8"), "--release", "--min-api", "23",
+         "--lib", os.path.join(SDK, "platforms/android-35/android.jar"),
+         "--output", dex_dir, class_jar] + jars)
 
     # 9) Package: base.apk + dex + native libs from AARs
     unsigned = os.path.join(BUILD, "unsigned.apk")

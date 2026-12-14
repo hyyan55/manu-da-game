@@ -15,7 +15,7 @@ const read = (p) => fs.readFileSync(path.join(android, p), 'utf8');
 
 test('manual build keeps every manifest component and guards the dex', () => {
   const build = read('build-native.py');
-  assert.match(build, /component_keeps/);
+  assert.match(build, /reflective_names/);
   assert.match(build, /manifest components missing from dex/);
   assert.match(build, /launch guard ok/);
   const rules = read('proguard-rules.pro');
@@ -28,25 +28,27 @@ test('manual build keeps every manifest component and guards the dex', () => {
   }
 });
 
-test('adaptive icon foreground and monochrome exist at every density', () => {
+test('adaptive icon foreground exists at every density, no monochrome', () => {
+  // v3.0.4: black monochrome silhouette was invisible on the user's
+  // dark launcher wallpaper (blank icon); coloured logo on white only.
   for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
     for (const name of ['ic_launcher.png', 'ic_launcher_round.png',
-      'ic_launcher_foreground.png', 'ic_launcher_monochrome.png']) {
+      'ic_launcher_foreground.png']) {
       const file = path.join(android, 'app/src/main/res', `mipmap-${density}`, name);
       assert.ok(fs.existsSync(file) && fs.statSync(file).size > 0,
         `missing ${density}/${name}`);
     }
   }
   const adaptive = read('app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml');
-  assert.match(adaptive, /<monochrome/);
+  assert.doesNotMatch(adaptive, /<monochrome/);
   assert.match(adaptive, /ic_launcher_foreground/);
 });
 
 test('version is bumped consistently for the fix release', () => {
-  assert.match(read('app/build.gradle'), /versionCode 8/);
-  assert.match(read('app/build.gradle'), /versionName "3\.0\.3"/);
-  assert.match(read('build-native.py'), /VERSION_NAME = "3\.0\.3"/);
-  assert.match(read('build-native.py'), /VERSION_CODE = "8"/);
+  assert.match(read('app/build.gradle'), /versionCode 9/);
+  assert.match(read('app/build.gradle'), /versionName "3\.0\.4"/);
+  assert.match(read('build-native.py'), /VERSION_NAME = "3\.0\.4"/);
+  assert.match(read('build-native.py'), /VERSION_CODE = "9"/);
 });
 
 test('v3.0.3: name-instantiated classes and styleable arrays survive R8', () => {
@@ -72,4 +74,13 @@ test('v3.0.3: name-instantiated classes and styleable arrays survive R8', () => 
   const app = read('app/src/main/java/com/hayyan/manuda/ManuDaApplication.java');
   assert.match(app, /setDefaultUncaughtExceptionHandler/);
   assert.match(app, /CrashActivity/);
+});
+
+test('v3.0.4: release has no minify/shrink/obfuscation (no R8)', () => {
+  const gradle = read('app/build.gradle');
+  assert.match(gradle, /minifyEnabled false/);
+  assert.match(gradle, /shrinkResources false/);
+  const build = read('build-native.py');
+  assert.doesNotMatch(build, /com\.android\.tools\.r8\.R8/);
+  assert.match(build, /"d8"\), "--release"/);
 });

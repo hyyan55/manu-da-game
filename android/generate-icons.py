@@ -43,10 +43,11 @@ def main():
         canvas.convert("RGB").save(os.path.join(folder, "ic_launcher.png"))
         canvas.convert("RGB").save(os.path.join(folder, "ic_launcher_round.png"))
 
-    # Adaptive icon foreground + monochrome at EVERY density (108dp canvas,
-    # logo inside the central 66dp safe zone). Foreground only in xxxhdpi
-    # left some launchers showing a blank icon, and a missing monochrome
-    # layer breaks themed icons on Android 13+.
+    # Adaptive icon foreground at EVERY density (108dp canvas, logo
+    # inside the central 66dp safe zone). NO monochrome layer: the
+    # black silhouette rendered invisibly on the user's dark launcher
+    # wallpaper (blank icon), so launchers must use the coloured logo
+    # on the white background instead.
     fg_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216,
                 "xxhdpi": 324, "xxxhdpi": 432}
     for name, size in fg_sizes.items():
@@ -54,15 +55,14 @@ def main():
         os.makedirs(folder, exist_ok=True)
         fg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         inner = logo.copy()
-        inner.thumbnail((int(size * 250 / 432), int(size * 250 / 432)),
+        inner.thumbnail((int(size * 264 / 432), int(size * 264 / 432)),
                         Image.LANCZOS)
         fg.alpha_composite(inner, ((size - inner.width) // 2,
                                    (size - inner.height) // 2))
         fg.save(os.path.join(folder, "ic_launcher_foreground.png"))
-        # Monochrome: solid silhouette from the foreground alpha channel
-        mono = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        mono.putalpha(fg.getchannel("A"))
-        mono.save(os.path.join(folder, "ic_launcher_monochrome.png"))
+        stale = os.path.join(folder, "ic_launcher_monochrome.png")
+        if os.path.exists(stale):
+            os.remove(stale)
 
     anydpi = os.path.join(RES, "mipmap-anydpi-v26")
     os.makedirs(anydpi, exist_ok=True)
@@ -70,7 +70,6 @@ def main():
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>
 """
     for fname in ("ic_launcher.xml", "ic_launcher_round.xml"):
