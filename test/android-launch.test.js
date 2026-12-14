@@ -43,8 +43,33 @@ test('adaptive icon foreground and monochrome exist at every density', () => {
 });
 
 test('version is bumped consistently for the fix release', () => {
-  assert.match(read('app/build.gradle'), /versionCode 7/);
-  assert.match(read('app/build.gradle'), /versionName "3\.0\.2"/);
-  assert.match(read('build-native.py'), /VERSION_NAME = "3\.0\.2"/);
-  assert.match(read('build-native.py'), /VERSION_CODE = "7"/);
+  assert.match(read('app/build.gradle'), /versionCode 8/);
+  assert.match(read('app/build.gradle'), /versionName "3\.0\.3"/);
+  assert.match(read('build-native.py'), /VERSION_NAME = "3\.0\.3"/);
+  assert.match(read('build-native.py'), /VERSION_CODE = "8"/);
+});
+
+test('v3.0.3: name-instantiated classes and styleable arrays survive R8', () => {
+  // v3.0.2 still exited on the phone: the guard covered manifest
+  // components only, while R8 renamed appComponentFactory
+  // (androidx.core.app.CoreComponentFactory), every layout custom
+  // view and AppCompat/Material inflater widget, and library
+  // R$styleable int[] arrays were never generated.
+  const build = read('build-native.py');
+  assert.match(build, /CoreComponentFactory/);
+  assert.match(build, /layout_views/);
+  assert.match(build, /app_attr_classes/);
+  assert.match(build, /inflater_widgets/);
+  assert.match(build, /reflective-name guard ok/);
+  assert.match(build, /styleable guard ok/);
+  assert.ok(build.includes('public static final int[] {name}'));
+  const rules = read('proguard-rules.pro');
+  assert.ok(rules.includes('-keep class androidx.core.app.CoreComponentFactory'));
+  assert.ok(rules.includes('extends android.view.View'));
+  const manifest = read('app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /ManuDaApplication/);
+  assert.match(manifest, /CrashActivity/);
+  const app = read('app/src/main/java/com/hayyan/manuda/ManuDaApplication.java');
+  assert.match(app, /setDefaultUncaughtExceptionHandler/);
+  assert.match(app, /CrashActivity/);
 });

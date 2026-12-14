@@ -20,8 +20,8 @@ JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
 DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.0.2"
-VERSION_CODE = "7"
+VERSION_NAME = "3.0.3"
+VERSION_CODE = "8"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)
 
@@ -177,12 +177,21 @@ def main():
          "-o", base_apk, compiled[0]]
         + [arg for zip_path in compiled[1:] for arg in ("-R", zip_path)])
 
-    # 5b) Library R classes from final symbol ids (what AGP generates)
+    # 5b) Library R classes from final symbol ids (what AGP generates).
+    # CRITICAL (v3.0.2 launch crash, second cause): styleable int[]
+    # arrays must be generated too. Omitting them left every library
+    # R$styleable without its arrays, so AppCompat/Material inflation
+    # died with NoSuchFieldError on the first screen.
     symbols = {}
+    array_symbols = {}
     for line in open(os.path.join(BUILD, "symbols.txt")):
         parts = line.split()
-        if len(parts) == 4 and parts[0] in ("int", "int[]"):
+        if len(parts) == 4 and parts[0] == "int":
             symbols[(parts[1], parts[2])] = parts[3]
+        elif len(parts) >= 4 and parts[0] == "int[]":
+            array_symbols[(parts[1], parts[2])] = " ".join(parts[3:])
+    styleable_arrays_emitted = 0
+    styleable_arrays_missing = []
     for g, a, dest in aar_dirs:
         rtxt = os.path.join(dest, "R.txt")
         manifest = os.path.join(dest, "AndroidManifest.xml")
@@ -200,7 +209,14 @@ def main():
             if len(parts) >= 4 and parts[0] == "int":
                 value = symbols.get((parts[1], parts[2]))
                 if value:
-                    by_type.setdefault(parts[1], []).append((parts[2], value))
+                    by_type.setdefault(parts[1], []).append((parts[2], value, False))
+            elif len(parts) >= 4 and parts[0] == "int[]":
+                value = array_symbols.get((parts[1], parts[2]))
+                if value:
+                    by_type.setdefault(parts[1], []).append((parts[2], value, True))
+                    styleable_arrays_emitted += 1
+                else:
+                    styleable_arrays_missing.append(f"{package}.R.{parts[1]}.{parts[2]}")
         if not by_type:
             continue
         out_dir = os.path.join(gen_dir, *package.split("."))
@@ -208,11 +224,18 @@ def main():
         lines = [f"package {package};", "public final class R {"]
         for rtype, entries in sorted(by_type.items()):
             lines.append(f"  public static final class {rtype} {{")
-            for name, value in entries:
-                lines.append(f"    public static final int {name} = {value};")
+            for name, value, is_array in entries:
+                if is_array:
+                    lines.append(f"    public static final int[] {name} = {value};")
+                else:
+                    lines.append(f"    public static final int {name} = {value};")
             lines.append("  }")
         lines.append("}")
         open(os.path.join(out_dir, "R.java"), "w").write("\n".join(lines))
+
+    if styleable_arrays_missing:
+        raise SystemExit(f"styleable arrays missing from symbols: {styleable_arrays_missing[:10]}")
+    print(f"styleable guard ok: {styleable_arrays_emitted} library int[] arrays generated")
 
     # 6) BuildConfig.java (same fields as Gradle build)
     bc_dir = os.path.join(gen_dir, "com/hayyan/manuda")
@@ -241,6 +264,61 @@ public final class BuildConfig {{
     run([os.path.join(JAVA_HOME, "bin/javac"),
          "-encoding", "UTF-8", "-source", "17", "-target", "17",
          "-cp", classpath, "-d", classes_dir] + sources)
+
+    # 7b) Every class Android instantiates BY NAME must keep its name:
+    # manifest components, <application> attribute classes
+    # (appComponentFactory!), custom views in layouts, and the widget
+    # classes AppCompat/Material inflaters substitute by hardcoded
+    # name. v3.0.2 kept only manifest components: R8 renamed
+    # androidx.core.app.CoreComponentFactory and every layout view
+    # (RecyclerView, MaterialButton, AppCompatTextView...), so the
+    # app exited instantly after the splash screen on a real phone
+    # while every name-based guard we had still passed.
+    layout_views = set()
+    for res in res_dirs:
+        for dirpath, _, files in os.walk(res):
+            if not os.path.basename(dirpath).startswith("layout"):
+                continue
+            for f in files:
+                if not f.endswith(".xml"):
+                    continue
+                text = open(os.path.join(dirpath, f), errors="ignore").read()
+                for name in re.findall(r"<([a-z][\w]*(?:\.[\w]+)+)[\s>/]", text):
+                    if not name.startswith("android."):
+                        layout_views.add(name)
+                for name in re.findall(r'class="([\w.]+)"', text):
+                    if "." in name:
+                        layout_views.add(name)
+    app_attr_classes = set()
+    for attr, value in application.attrib.items():
+        value = value.strip()
+        if value.startswith("."):
+            value = "com.hayyan.manuda" + value
+        if re.fullmatch(r"[a-z][\w]*(\.[\w]+)+", value):
+            app_attr_classes.add(value)
+    inflater_widgets = {
+        "androidx.appcompat.widget.AppCompatButton",
+        "androidx.appcompat.widget.AppCompatTextView",
+        "androidx.appcompat.widget.AppCompatEditText",
+        "androidx.appcompat.widget.AppCompatImageView",
+        "androidx.appcompat.widget.AppCompatCheckBox",
+        "androidx.appcompat.widget.AppCompatRadioButton",
+        "androidx.appcompat.widget.AppCompatSpinner",
+        "androidx.appcompat.widget.AppCompatSeekBar",
+        "androidx.appcompat.widget.AppCompatRatingBar",
+        "androidx.appcompat.widget.AppCompatToggleButton",
+        "androidx.appcompat.widget.AppCompatAutoCompleteTextView",
+        "androidx.appcompat.widget.AppCompatMultiAutoCompleteTextView",
+        "androidx.appcompat.widget.AppCompatCheckedTextView",
+        "com.google.android.material.button.MaterialButton",
+        "com.google.android.material.textview.MaterialTextView",
+        "com.google.android.material.checkbox.MaterialCheckBox",
+        "com.google.android.material.radiobutton.MaterialRadioButton",
+        "com.google.android.material.materialswitch.MaterialSwitch",
+    }
+    reflective_names = layout_views | app_attr_classes | inflater_widgets
+    print(f"reflective-name guard set: {len(layout_views)} layout views, "
+          f"{len(app_attr_classes)} application classes")
 
     # 8) Dex: R8 shrink+obfuscate for release, d8 for debug
     dex_dir = os.path.join(BUILD, "dex")
@@ -277,11 +355,20 @@ public final class BuildConfig {{
                     mname = meta.get(f"{{{NS}}}name") or ""
                     if mname.count(".") >= 2 and " " not in mname:
                         component_keeps.append(f"-keep class {mname} {{ *; }}")
+        for name in sorted(reflective_names):
+            component_keeps.append(f"-keep class {name} {{ *; }}")
         rules.append("\n".join(sorted(set(component_keeps))))
         rules.append("""
 -keep class com.hayyan.manuda.ui.MainActivity { *; }
 -keep class com.hayyan.manuda.ui.AdminActivity { *; }
 -keep class com.hayyan.manuda.ui.AboutActivity { *; }
+-keep class com.hayyan.manuda.ui.CrashActivity { *; }
+-keep class com.hayyan.manuda.ManuDaApplication { *; }
+-keep class androidx.core.app.CoreComponentFactory { *; }
+-keep class * extends android.view.View {
+    <init>(android.content.Context, android.util.AttributeSet);
+    <init>(android.content.Context, android.util.AttributeSet, int);
+}
 -keep class * extends androidx.lifecycle.ViewModel { <init>(); }
 -keep class androidx.startup.InitializationProvider { *; }
 -keep class androidx.emoji2.text.EmojiCompatInitializer { *; }
@@ -341,9 +428,15 @@ public final class BuildConfig {{
                 descriptor = ("L" + name.replace(".", "/") + ";").encode()
                 if descriptor not in dex_bytes:
                     missing.append(name)
+    for name in sorted(reflective_names):
+        descriptor = ("L" + name.replace(".", "/") + ";").encode()
+        if descriptor not in dex_bytes:
+            missing.append(name)
     if missing:
         raise SystemExit(f"manifest components missing from dex: {missing}")
     print("launch guard ok: all manifest components present in dex")
+    print(f"reflective-name guard ok: {len(reflective_names)} name-instantiated "
+          "classes present in dex under their real names")
 
     aligned = os.path.join(BUILD, "aligned.apk")
     run([os.path.join(BT, "zipalign"), "-f", "-p", "4", unsigned, aligned])

@@ -15,3 +15,13 @@
 -keepattributes Exceptions, InnerClasses, Signature, Deprecated, SourceFile, LineNumberTable, *Annotation*, EnclosingMethod
 -dontwarn android.webkit.JavascriptInterface
 -dontwarn com.startapp.**
+# ما يُستدعى بالاسم انعكاسياً يجب أن يبقى باسمه: مصنع المكونات قبل أول
+# شاشة، وكلاسات الواجهات التي يضخّمها LayoutInflater وبدائل
+# AppCompat/Material. غيابها كان خروج v3.0.2 الفوري على الهاتف.
+-keep class androidx.core.app.CoreComponentFactory { *; }
+-keep class com.hayyan.manuda.ManuDaApplication { *; }
+-keep class com.hayyan.manuda.ui.CrashActivity { *; }
+-keep class * extends android.view.View {
+    <init>(android.content.Context, android.util.AttributeSet);
+    <init>(android.content.Context, android.util.AttributeSet, int);
+}
