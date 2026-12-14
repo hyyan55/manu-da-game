@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sky1">#6EA8DD</color><color name="sky2">#A8CFEE</color><color name="sky3">#DCF0F8</color>
+    <color name="navy">#17456E</color><color name="navy_dark">#0F3354</color>
+    <color name="green">#0E7A4D</color><color name="green_dark">#0A5C3A</color><color name="green_soft">#E2F3E9</color>
+    <color name="red">#D21F2C</color><color name="red_dark">#A81521</color>
+    <color name="ink">#17324A</color><color name="ink_soft">#4D6A80</color>
+    <color name="paper">#EEF6FB</color><color name="paper2">#DCEBF5</color><color name="line">#C3D9EA</color>
+    <color name="white">#FFFFFF</color><color name="amber_bg">#FDF3D7</color><color name="amber_ink">#7A5B00</color>
+</resources>

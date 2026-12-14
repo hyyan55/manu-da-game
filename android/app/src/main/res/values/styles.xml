@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#DCEEF9</item>
-        <item name="android:statusBarColor">#7FB2DD</item>
-        <item name="android:navigationBarColor">#DCEEF9</item>
+    <style name="AppTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/green</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/navy</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="android:fontFamily">@font/cairo</item>
+        <item name="android:windowBackground">@drawable/bg_sky</item>
+        <item name="android:statusBarColor">@color/sky1</item>
+        <item name="android:navigationBarColor">@color/sky3</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="TitleText"><item name="android:fontFamily">@font/cairo</item><item name="android:textColor">@color/navy_dark</item><item name="android:textStyle">bold</item></style>
+    <style name="BodyText"><item name="android:fontFamily">@font/cairo</item><item name="android:textColor">@color/ink</item></style>
 </resources>

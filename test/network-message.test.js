@@ -48,18 +48,20 @@ test('اللعبة والأدمن والتطبيق يعرضون تنبيه ال�
   const index = read('public/index.html');
   const app = read('public/app.js');
   const admin = read('public/admin.html');
-  const main = read('android/app/src/main/java/com/hayyan/manuda/MainActivity.java');
+  const api = read('android/app/src/main/java/com/hayyan/manuda/data/ApiClient.java');
+  const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
   const bundle = read('android/bundle-assets.py');
 
-  assert.ok(index.includes('network.js?v=27') && index.includes('id="error-retry"'));
+  assert.ok(index.includes('network.js?v=28') && index.includes('id="error-retry"'));
   assert.ok(index.includes('إعادة المحاولة'));
   assert.ok(app.includes('NET.OFFLINE_MESSAGE') || app.includes('messageForError'));
   assert.ok(!app.includes("fail('حصلت مشكلة، جرّب تاني')"),
     'لا رسالة عامة عند انقطاع الشبكة');
   assert.ok(app.includes('autoRetryOnOnline'), 'استعادة تلقائية للأفعال الآمنة');
-  assert.ok(admin.includes('network.js?v=27'));
+  assert.ok(admin.includes('network.js?v=28'));
   assert.ok(admin.includes('NET.OFFLINE_MESSAGE'));
   assert.ok(admin.includes('id="retry-btn"') && admin.includes('إعادة المحاولة'));
-  assert.ok(main.includes(NET.OFFLINE_MESSAGE), 'رسالة التطبيق الأصلية نفسها');
-  assert.ok(bundle.includes('"network.js"'), 'وحدة الشبكة مضمّنة في APK');
+  assert.ok(api.includes(NET.OFFLINE_MESSAGE), 'رسالة التطبيق الأصلية نفسها');
+  assert.ok(main.includes('إعادة المحاولة') || read('android/app/src/main/res/layout/activity_main.xml').includes('إعادة المحاولة'));
+  assert.ok(!bundle.includes('network.js'), 'لا وحدة ويب في APK الأصلي');
 });

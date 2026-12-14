@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_sky" android:orientation="vertical"
+    android:layoutDirection="rtl">
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_horizontal" android:orientation="vertical"
+            android:paddingStart="14dp" android:paddingEnd="14dp"
+            android:paddingTop="16dp" android:paddingBottom="10dp">
+
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <FrameLayout android:layout_width="52dp" android:layout_height="52dp"
+                    android:background="@drawable/bg_bubble" android:padding="4dp">
+                    <ImageView android:id="@+id/logoImage" android:layout_width="44dp"
+                        android:layout_height="44dp" android:layout_gravity="center"
+                        android:contentDescription="شعار منو ده؟" android:scaleType="fitCenter"/>
+                </FrameLayout>
+                <TextView style="@style/TitleText" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginStart="10dp"
+                    android:text="منو ده؟" android:textSize="40sp"/>
+            </LinearLayout>
+            <TextView style="@style/BodyText" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="خمّن الشخصية السودانية"
+                android:textColor="@color/navy" android:textSize="15sp" android:textStyle="bold"/>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1">
+                    <TextView android:id="@+id/speechText" style="@style/BodyText"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:background="@drawable/bg_bubble" android:gravity="center"
+                        android:padding="14dp" android:text="حبابك، فكّر في شخصية"
+                        android:textSize="19sp" android:textStyle="bold"/>
+                    <LinearLayout android:id="@+id/questionBox" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:background="@drawable/bg_bubble"
+                        android:gravity="center_vertical" android:orientation="horizontal"
+                        android:visibility="gone">
+                        <TextView android:id="@+id/questionNumber" style="@style/BodyText"
+                            android:layout_width="42dp" android:layout_height="match_parent"
+                            android:background="@color/navy" android:gravity="center"
+                            android:textColor="@color/white" android:textSize="22sp"
+                            android:textStyle="bold"/>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:orientation="vertical"
+                            android:padding="10dp">
+                            <TextView android:id="@+id/questionText" style="@style/BodyText"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:gravity="center" android:maxLines="3"
+                                android:textSize="20sp" android:textStyle="bold"/>
+                            <ProgressBar android:id="@+id/questionProgress"
+                                style="?android:attr/progressBarStyleHorizontal"
+                                android:layout_width="match_parent" android:layout_height="5dp"
+                                android:layout_marginTop="7dp" android:max="100" android:progress="3"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                </FrameLayout>
+                <FrameLayout android:layout_width="156dp" android:layout_height="301dp">
+                    <ImageView android:id="@+id/genieUnder" android:layout_width="156dp"
+                        android:layout_height="301dp" android:contentDescription="@null"
+                        android:scaleType="fitCenter"/>
+                    <ImageView android:id="@+id/genieImage" android:layout_width="156dp"
+                        android:layout_height="301dp" android:contentDescription="الجنّي السوداني"
+                        android:scaleType="fitCenter"/>
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/startPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:gravity="center_horizontal"
+                android:orientation="vertical">
+                <TextView style="@style/BodyText" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:gravity="center"
+                    android:padding="8dp" android:text="فكّر في شخصية سودانية مشهورة، وأنا حأخمّنها بأسئلة بسيطة."
+                    android:textColor="@color/navy" android:textSize="18sp" android:textStyle="bold"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/startButton"
+                    android:layout_width="280dp" android:layout_height="66dp"
+                    android:text="◆  العب  ◆" android:textSize="28sp" android:textStyle="bold"
+                    app:backgroundTint="@color/green" app:cornerRadius="999dp"/>
+                <TextView style="@style/BodyText" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                    android:text="شخصيات سودانية بصورها" android:textColor="@color/navy"
+                    android:textSize="15sp" android:textStyle="bold"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/adminButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp" android:layout_height="48dp"
+                        android:layout_marginEnd="6dp" android:layout_weight="1"
+                        android:text="لوحة المشرف"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/aboutButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp" android:layout_height="48dp"
+                        android:layout_marginStart="6dp" android:layout_weight="1"
+                        android:text="الإعدادات وحول"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/questionPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:background="@drawable/bg_card"
+                android:orientation="vertical" android:padding="8dp" android:visibility="gone">
+                <Button android:id="@+id/answerYes" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_answer" android:text="نعم"
+                    android:textColor="@color/green_dark" android:textSize="19sp" android:textStyle="bold"/>
+                <Button android:id="@+id/answerNo" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_answer" android:text="لا" android:textSize="19sp"/>
+                <Button android:id="@+id/answerDontKnow" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_answer" android:text="ما عارف"
+                    android:textColor="@color/ink_soft" android:textSize="19sp"/>
+                <Button android:id="@+id/answerProbablyYes" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_answer" android:text="غالباً نعم"
+                    android:textColor="@color/ink_soft" android:textSize="19sp"/>
+                <Button android:id="@+id/answerProbablyNo" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_answer" android:text="غالباً لا"
+                    android:textColor="@color/ink_soft" android:textSize="19sp"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/undoButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="0dp" android:layout_height="44dp"
+                        android:layout_weight="1" android:text="تراجع"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/restartButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="0dp" android:layout_height="44dp"
+                        android:layout_weight="1" android:text="لعبة جديدة"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/announcePanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:background="@drawable/bg_card"
+                android:gravity="center_horizontal" android:orientation="vertical"
+                android:padding="16dp" android:visibility="gone">
+                <ImageView android:id="@+id/announcePhoto" android:layout_width="196dp"
+                    android:layout_height="168dp" android:contentDescription="صورة الشخصية"
+                    android:scaleType="centerCrop" android:src="@drawable/ic_default_avatar"/>
+                <TextView android:id="@+id/announceText" style="@style/TitleText"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:gravity="center" android:textSize="25sp"/>
+                <TextView android:id="@+id/announceField" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center" android:textColor="@color/green_dark"
+                    android:textSize="17sp" android:textStyle="bold"/>
+                <LinearLayout android:id="@+id/announceActions" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/correctButton"
+                        android:layout_width="0dp" android:layout_height="60dp"
+                        android:layout_marginEnd="6dp" android:layout_weight="1"
+                        android:text="صح!" android:textSize="21sp" android:textStyle="bold"
+                        app:backgroundTint="@color/green" app:cornerRadius="17dp"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/wrongButton"
+                        android:layout_width="0dp" android:layout_height="60dp"
+                        android:layout_marginStart="6dp" android:layout_weight="1"
+                        android:text="غلط، كمّل" android:textSize="21sp" android:textStyle="bold"
+                        app:backgroundTint="@color/red" app:cornerRadius="17dp"/>
+                </LinearLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/againButton"
+                    android:layout_width="match_parent" android:layout_height="60dp"
+                    android:layout_marginTop="14dp" android:text="العب تاني"
+                    android:textSize="21sp" android:textStyle="bold" android:visibility="gone"
+                    app:backgroundTint="@color/green" app:cornerRadius="17dp"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/giveUpPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:background="@drawable/bg_card"
+                android:gravity="center_horizontal" android:orientation="vertical"
+                android:padding="16dp" android:visibility="gone">
+                <TextView style="@style/TitleText" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:gravity="center"
+                    android:text="غلبتني المرة دي" android:textSize="25sp"/>
+                <TextView style="@style/BodyText" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:gravity="center" android:text="كانت منو؟ اكتب اسمها عشان أتعلمها."
+                    android:textSize="17sp"/>
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:hint="اسم الشخصية">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/learnNameInput" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:imeOptions="actionDone"
+                        android:inputType="textPersonName" android:maxLength="80"
+                        android:singleLine="true"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/learnButton"
+                    android:layout_width="match_parent" android:layout_height="60dp"
+                    android:layout_marginTop="12dp" android:text="علّمني"
+                    android:textSize="21sp" android:textStyle="bold"
+                    app:backgroundTint="@color/green" app:cornerRadius="17dp"/>
+                <TextView android:id="@+id/learnMessage" style="@style/BodyText"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp" android:gravity="center" android:textSize="16sp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/again2Button"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="العب تاني"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/errorBar" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:background="@drawable/bg_error" android:gravity="center_vertical"
+                android:orientation="horizontal" android:padding="10dp" android:visibility="gone">
+                <TextView android:id="@+id/errorText" style="@style/BodyText"
+                    android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:textColor="@color/white"
+                    android:textSize="16sp" android:textStyle="bold"/>
+                <Button android:id="@+id/errorRetryButton" android:layout_width="wrap_content"
+                    android:layout_height="44dp" android:background="@drawable/bg_bubble"
+                    android:text="إعادة المحاولة" android:textColor="@color/red_dark"/>
+            </LinearLayout>
+
+            <TextView style="@style/BodyText" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="منو ده؟ — لعبة تخمين الشخصيات السودانية"
+                android:textColor="@color/navy" android:textSize="14sp" android:textStyle="bold"/>
+        </LinearLayout>
+    </ScrollView>
+
+    <FrameLayout android:id="@+id/bannerContainer" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_gravity="center_horizontal"/>
+</LinearLayout>

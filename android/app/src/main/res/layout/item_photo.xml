@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="104dp"
+    android:layout_margin="4dp" android:background="@drawable/bg_card_solid" android:padding="3dp">
+    <ImageView android:id="@+id/photoThumb" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:contentDescription="صورة مرشحة"
+        android:scaleType="centerCrop" android:src="@drawable/ic_default_avatar"/>
+    <TextView android:id="@+id/photoSelected" style="@style/BodyText"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start" android:layout_margin="5dp"
+        android:background="@drawable/bg_chip" android:paddingStart="9dp" android:paddingEnd="9dp"
+        android:paddingTop="2dp" android:paddingBottom="2dp" android:text="✓ مختارة"
+        android:textColor="@color/green_dark" android:textSize="13sp" android:textStyle="bold"
+        android:visibility="gone"/>
+</FrameLayout>

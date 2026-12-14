@@ -9,4 +9,7 @@ android/app/build/
 *.keystore
 
 # Full-APK bundled assets are build artifacts (photos/font downloaded by bundle-assets.py)
-android/app/src/main/assets/www/
+android/app/src/main/assets/photos/
+android/app/src/main/assets/photos-map.json
+android/app/src/main/assets/genie/
+android/local.properties

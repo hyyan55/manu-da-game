@@ -1,75 +1,48 @@
 #!/usr/bin/env bash
-# Build «منو ده؟» release APK without Gradle:
-# aapt2 -> javac -> R8 (shrink/obfuscate) -> zipalign -> apksigner (fixed keystore).
+# Build «منو ده؟» release APK with Gradle (AppBrain SDK needs
+# resource/manifest merging).
 #
 # Required env:
-#   JAVA_HOME, ANDROID_HOME (with build-tools/35.0.0 and platforms/android-35)
+#   JAVA_HOME, ANDROID_HOME (platforms/android-35, build-tools/35.0.0)
 #   MANUDA_KEYSTORE, MANUDA_KEYSTORE_PASSWORD, MANUDA_KEY_PASSWORD
 #   MANUDA_KEY_ALIAS (default: manuda)
-# Output: ../manu-da-v2.0.1.apk (full bundled-assets build; run bundle-assets.py first)
+#   GRADLE_BIN (default: gradle on PATH, else ~/workspace/apk-tools/gradle-8.9)
+# AppBrain has no ad IDs in the app: link the published Google Play
+# app to the AppBrain account from the AppBrain dashboard.
+# Run bundle-assets.py first for the full bundled-assets build.
+# Output: ../manu-da-v3.0.0.apk + .sha256
 set -euo pipefail
 cd "$(dirname "$0")"
 
 JAVA_HOME="${JAVA_HOME:-$HOME/workspace/apk-tools/jdk-21.0.13.1+2}"
 ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/apk-tools/android-sdk}"
+export JAVA_HOME ANDROID_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/35.0.0"
-ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-VERSION_CODE=3
-VERSION_NAME="2.0.1"
-MIN_SDK=21
-TARGET_SDK=35
+VERSION_NAME="3.0.0"
 OUT="../manu-da-v${VERSION_NAME}.apk"
-BUILD="build/manual"
-rm -rf "$BUILD"
-mkdir -p "$BUILD/compiled" "$BUILD/classes" "$BUILD/dex"
 
-python3 generate-icons.py
-
-"$BT/aapt2" compile --dir app/src/main/res -o "$BUILD/compiled/res.zip"
-"$BT/aapt2" link \
-  -o "$BUILD/unsigned.apk" \
-  -I "$ANDROID_JAR" \
-  --manifest app/src/main/AndroidManifest.xml \
-  -A app/src/main/assets \
-  --java "$BUILD/gen" \
-  --min-sdk-version "$MIN_SDK" \
-  --target-sdk-version "$TARGET_SDK" \
-  --version-code "$VERSION_CODE" \
-  --version-name "$VERSION_NAME" \
-  "$BUILD/compiled/res.zip"
-
-find app/src/main/java "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 8 -target 8 \
-  -bootclasspath "$ANDROID_JAR" \
-  -d "$BUILD/classes" @"$BUILD/sources.txt"
-
-# R8 release: shrink + obfuscate, keep the launcher activity
-(cd "$BUILD/classes" && "$JAVA_HOME/bin/jar" cf ../classes.jar .)
-"$JAVA_HOME/bin/java" -cp "$BT/lib/d8.jar" com.android.tools.r8.R8 \
-  --release \
-  --lib "$ANDROID_JAR" \
-  --pg-conf proguard-rules.pro \
-  --min-api "$MIN_SDK" \
-  --output "$BUILD/dex" \
-  "$BUILD/classes.jar"
-
-cd "$BUILD/dex" && zip -q ../unsigned.apk classes.dex && cd - >/dev/null
-
-"$BT/zipalign" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
+GRADLE_BIN="${GRADLE_BIN:-}"
+if [ -z "$GRADLE_BIN" ]; then
+  if command -v gradle >/dev/null 2>&1; then
+    GRADLE_BIN="gradle"
+  else
+    GRADLE_BIN="$HOME/workspace/apk-tools/gradle-8.9/bin/gradle"
+  fi
+fi
 
 : "${MANUDA_KEYSTORE:?set MANUDA_KEYSTORE}"
 : "${MANUDA_KEYSTORE_PASSWORD:?set MANUDA_KEYSTORE_PASSWORD}"
 : "${MANUDA_KEY_PASSWORD:?set MANUDA_KEY_PASSWORD}"
-"$BT/apksigner" sign \
-  --ks "$MANUDA_KEYSTORE" \
-  --ks-pass "pass:$MANUDA_KEYSTORE_PASSWORD" \
-  --ks-key-alias "${MANUDA_KEY_ALIAS:-manuda}" \
-  --key-pass "pass:$MANUDA_KEY_PASSWORD" \
-  --out "$OUT" \
-  "$BUILD/aligned.apk"
 
+python3 generate-icons.py
+printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+
+"$GRADLE_BIN" --no-daemon assembleRelease
+
+cp app/build/outputs/apk/release/app-release.apk "$OUT"
 "$BT/apksigner" verify --verbose --print-certs "$OUT"
 "$BT/aapt2" dump badging "$OUT" | head -8
+"$BT/aapt2" dump permissions "$OUT"
 ls -lh "$OUT"
-sha256sum "$OUT"
+sha256sum "$OUT" | tee "$OUT.sha256"

@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hayyan.manuda">
 
-    <!-- صلاحية واحدة فقط: الإنترنت. اختيار الصورة عبر منتقي النظام بلا صلاحية معرض. -->
+    <!-- الإنترنت للعبة والإعلانات. اختيار الصورة عبر منتقي النظام بلا صلاحية معرض.
+         مكتبة AppBrain تضيف صلاحياتها الخاصة عند الدمج. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -16,7 +17,7 @@
         android:usesCleartextTraffic="false">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop">
@@ -25,5 +26,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.AdminActivity"
+            android:exported="false"
+            android:label="لوحة المشرف" />
+        <activity
+            android:name=".ui.AboutActivity"
+            android:exported="false"
+            android:label="الإعدادات وحول" />
+
     </application>
 </manifest>

@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+# Manual Native build fallback (used when the Gradle daemon is unavailable
+# in the build environment): aapt2 + javac + d8/R8 + apksigner, same
+# sources/resources/signing as the Gradle build. Deps dir: /tmp/manuda-deps3
+# (populate with android/resolve-deps.py /tmp/manuda-deps3).
+"""Manual Android build (aapt2 + javac + R8/d8 + apksigner) for ManuDa native.
+
+Used because the Gradle daemon channel is broken in this environment
+(client receives a corrupted daemon message). The Gradle project remains
+the canonical build; this produces the same signed release APK.
+"""
+import os, re, shutil, subprocess, sys, zipfile
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.expanduser("~/workspace/manu-da-game")
+ANDROID = os.path.join(ROOT, "android")
+SDK = os.path.expanduser("~/workspace/apk-tools/android-sdk")
+BT = os.path.join(SDK, "build-tools/35.0.0")
+JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
+DEPS = "/tmp/manuda-deps3"
+BUILD = "/tmp/manuda-build"
+RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
+VERSION_NAME = "3.0.0"
+VERSION_CODE = "5"
+NS = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", NS)
+
+def run(cmd, **kw):
+    print("+", " ".join(cmd[:6]), "..." if len(cmd) > 6 else "")
+    env = dict(os.environ, JAVA_HOME=JAVA_HOME,
+               PATH=JAVA_HOME + "/bin:" + os.environ["PATH"])
+    env.update(kw.pop("env", {}))
+    subprocess.run(cmd, check=True, env=env, **kw)
+
+def selected_deps():
+    deps = []
+    for line in open(os.path.join(DEPS, "selected.txt")):
+        g, a, v = line.strip().split(":")
+        for ext in ("aar", "jar"):
+            path = os.path.join(DEPS, f"{a}-{v}.{ext}")
+            if os.path.exists(path):
+                deps.append((g, a, v, path))
+                break
+        else:
+            raise SystemExit(f"missing dep {g}:{a}:{v}")
+    return deps
+
+def main():
+    if os.path.isdir(BUILD):
+        shutil.rmtree(BUILD)
+    os.makedirs(BUILD)
+    deps = selected_deps()
+
+    # 1) Extract AARs
+    aar_dirs = []
+    jars = []
+    for g, a, v, path in deps:
+        if path.endswith(".jar"):
+            jars.append(path)
+            continue
+        dest = os.path.join(BUILD, "aars", f"{a}-{v}")
+        os.makedirs(dest)
+        with zipfile.ZipFile(path) as z:
+            z.extractall(dest)
+        aar_dirs.append((g, a, dest))
+        classes = os.path.join(dest, "classes.jar")
+        if os.path.exists(classes):
+            jars.append(classes)
+        libs = os.path.join(dest, "libs")
+        if os.path.isdir(libs):
+            for f in os.listdir(libs):
+                if f.endswith(".jar"):
+                    jars.append(os.path.join(libs, f))
+
+    # 2) Merge manifests (library components/permissions into app manifest)
+    app_manifest = ET.parse(os.path.join(ANDROID, "app/src/main/AndroidManifest.xml"))
+    manifest_root = app_manifest.getroot()
+    application = manifest_root.find("application")
+    existing_perms = {el.get(f"{{{NS}}}name") for el in manifest_root.findall("uses-permission")}
+    existing_components = set()
+    for tag in ("activity", "service", "provider", "receiver", "meta-data"):
+        for el in application.findall(tag):
+            existing_components.add((tag, el.get(f"{{{NS}}}name")))
+    for g, a, dest in aar_dirs:
+        lib_manifest = os.path.join(dest, "AndroidManifest.xml")
+        if not os.path.exists(lib_manifest):
+            continue
+        try:
+            lib_root = ET.parse(lib_manifest).getroot()
+        except ET.ParseError:
+            continue
+        for perm in lib_root.findall("uses-permission"):
+            name = perm.get(f"{{{NS}}}name")
+            if name and name not in existing_perms:
+                manifest_root.insert(0, perm)
+                existing_perms.add(name)
+        for queries in lib_root.findall("queries"):
+            manifest_root.append(queries)
+        lib_app = lib_root.find("application")
+        if lib_app is None:
+            continue
+        for child in list(lib_app):
+            key = (child.tag, child.get(f"{{{NS}}}name"))
+            if key in existing_components:
+                continue
+            existing_components.add(key)
+            application.append(child)
+    merged = os.path.join(BUILD, "AndroidManifest.xml")
+    text = ET.tostring(manifest_root, encoding="unicode", xml_declaration=True)
+    text = text.replace("${applicationId}", "com.hayyan.manuda")
+    text = re.sub(r"\$\{[^}]+\}", "com.hayyan.manuda", text)
+    open(merged, "w").write(text)
+
+    # 3) Compile resources (app first for overlay priority at link time)
+    compiled = []
+    res_dirs = [os.path.join(ANDROID, "app/src/main/res")]
+    for g, a, dest in aar_dirs:
+        res = os.path.join(dest, "res")
+        if os.path.isdir(res) and os.listdir(res):
+            res_dirs.append(res)
+    for i, res in enumerate(res_dirs):
+        out = os.path.join(BUILD, f"res-{i}.zip")
+        run([os.path.join(BT, "aapt2"), "compile", "--dir", res, "-o", out])
+        compiled.append(out)
+
+    # 4) Merge assets (app + libraries)
+    assets_dir = os.path.join(BUILD, "assets")
+    shutil.copytree(os.path.join(ANDROID, "app/src/main/assets"), assets_dir)
+    for g, a, dest in aar_dirs:
+        lib_assets = os.path.join(dest, "assets")
+        if os.path.isdir(lib_assets):
+            for dirpath, _, files in os.walk(lib_assets):
+                for f in files:
+                    src = os.path.join(dirpath, f)
+                    rel = os.path.relpath(src, lib_assets)
+                    dst = os.path.join(assets_dir, rel)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    if not os.path.exists(dst):
+                        shutil.copy(src, dst)
+
+    # 5) Link resources + manifest, generate R.java
+    gen_dir = os.path.join(BUILD, "gen")
+    os.makedirs(gen_dir)
+    base_apk = os.path.join(BUILD, "base.apk")
+    run([os.path.join(BT, "aapt2"), "link",
+         "-I", os.path.join(SDK, "platforms/android-35/android.jar"),
+         "--manifest", merged,
+         "--java", gen_dir,
+         "-A", assets_dir,
+         "--min-sdk-version", "23",
+         "--target-sdk-version", "35",
+         "--version-code", VERSION_CODE,
+         "--version-name", VERSION_NAME,
+         "--auto-add-overlay",
+         "--output-text-symbols", os.path.join(BUILD, "symbols.txt"),
+         "-o", base_apk, compiled[0]]
+        + [arg for zip_path in compiled[1:] for arg in ("-R", zip_path)])
+
+    # 5b) Library R classes from final symbol ids (what AGP generates)
+    symbols = {}
+    for line in open(os.path.join(BUILD, "symbols.txt")):
+        parts = line.split()
+        if len(parts) == 4 and parts[0] in ("int", "int[]"):
+            symbols[(parts[1], parts[2])] = parts[3]
+    for g, a, dest in aar_dirs:
+        rtxt = os.path.join(dest, "R.txt")
+        manifest = os.path.join(dest, "AndroidManifest.xml")
+        if not os.path.exists(rtxt) or not os.path.exists(manifest):
+            continue
+        try:
+            package = ET.parse(manifest).getroot().get("package")
+        except ET.ParseError:
+            continue
+        if not package or package == "com.hayyan.manuda":
+            continue
+        by_type = {}
+        for line in open(rtxt):
+            parts = line.split()
+            if len(parts) >= 4 and parts[0] == "int":
+                value = symbols.get((parts[1], parts[2]))
+                if value:
+                    by_type.setdefault(parts[1], []).append((parts[2], value))
+        if not by_type:
+            continue
+        out_dir = os.path.join(gen_dir, *package.split("."))
+        os.makedirs(out_dir, exist_ok=True)
+        lines = [f"package {package};", "public final class R {"]
+        for rtype, entries in sorted(by_type.items()):
+            lines.append(f"  public static final class {rtype} {{")
+            for name, value in entries:
+                lines.append(f"    public static final int {name} = {value};")
+            lines.append("  }")
+        lines.append("}")
+        open(os.path.join(out_dir, "R.java"), "w").write("\n".join(lines))
+
+    # 6) BuildConfig.java (same fields as Gradle build)
+    bc_dir = os.path.join(gen_dir, "com/hayyan/manuda")
+    os.makedirs(bc_dir, exist_ok=True)
+    open(os.path.join(bc_dir, "BuildConfig.java"), "w").write(f'''package com.hayyan.manuda;
+public final class BuildConfig {{
+    public static final boolean DEBUG = {str(not RELEASE).lower()};
+    public static final String APPLICATION_ID = "com.hayyan.manuda";
+    public static final String BUILD_TYPE = "{'release' if RELEASE else 'debug'}";
+    public static final int VERSION_CODE = {VERSION_CODE};
+    public static final String VERSION_NAME = "{VERSION_NAME}";
+    public static final String API_BASE_URL = "https://manu-da-game.onrender.com";
+}}
+''')
+
+    # 7) Compile Java sources
+    sources = []
+    for base in (os.path.join(ANDROID, "app/src/main/java"), gen_dir):
+        for dirpath, _, files in os.walk(base):
+            for f in files:
+                if f.endswith(".java"):
+                    sources.append(os.path.join(dirpath, f))
+    classes_dir = os.path.join(BUILD, "classes")
+    os.makedirs(classes_dir)
+    classpath = ":".join([os.path.join(SDK, "platforms/android-35/android.jar")] + jars)
+    run([os.path.join(JAVA_HOME, "bin/javac"),
+         "-encoding", "UTF-8", "-source", "17", "-target", "17",
+         "-cp", classpath, "-d", classes_dir] + sources)
+
+    # 8) Dex: R8 shrink+obfuscate for release, d8 for debug
+    dex_dir = os.path.join(BUILD, "dex")
+    os.makedirs(dex_dir)
+    class_jar = os.path.join(BUILD, "app-classes.jar")
+    with zipfile.ZipFile(class_jar, "w", zipfile.ZIP_DEFLATED) as z:
+        for dirpath, _, files in os.walk(classes_dir):
+            for f in files:
+                full = os.path.join(dirpath, f)
+                z.write(full, os.path.relpath(full, classes_dir))
+    if RELEASE:
+        keep = os.path.join(BUILD, "keep-rules.pro")
+        rules = [open(os.path.join(ANDROID, "proguard-rules.pro")).read()]
+        # Consumer rules shipped inside AARs
+        for g, a, dest in aar_dirs:
+            for name in ("proguard.txt", "consumer-rules.pro"):
+                path = os.path.join(dest, name)
+                if os.path.exists(path):
+                    rules.append(open(path, errors="ignore").read())
+        rules.append("""
+-keep class com.hayyan.manuda.ui.MainActivity { *; }
+-keep class com.hayyan.manuda.ui.AdminActivity { *; }
+-keep class com.hayyan.manuda.ui.AboutActivity { *; }
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn javax.annotation.**
+-dontwarn org.checkerframework.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn java.lang.invoke.StringConcatFactory
+""")
+        open(keep, "w").write("\n".join(rules))
+        cmd = [os.path.join(JAVA_HOME, "bin/java"), "-Xmx2g", "-cp",
+               os.path.join(SDK, "cmdline-tools/latest/lib/r8.jar"),
+               "com.android.tools.r8.R8",
+               "--release", "--min-api", "23",
+               "--lib", os.path.join(SDK, "platforms/android-35/android.jar"),
+               "--pg-conf", keep,
+               "--output", dex_dir, class_jar] + jars
+        run(cmd)
+    else:
+        run([os.path.join(BT, "d8"), "--min-api", "23",
+             "--lib", os.path.join(SDK, "platforms/android-35/android.jar"),
+             "--output", dex_dir, class_jar] + jars)
+
+    # 9) Package: base.apk + dex + native libs from AARs
+    unsigned = os.path.join(BUILD, "unsigned.apk")
+    shutil.copy(base_apk, unsigned)
+    with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(os.listdir(dex_dir)):
+            if f.endswith(".dex"):
+                z.write(os.path.join(dex_dir, f), f)
+        for g, a, dest in aar_dirs:
+            jni = os.path.join(dest, "jni")
+            if os.path.isdir(jni):
+                for dirpath, _, files in os.walk(jni):
+                    for f in files:
+                        full = os.path.join(dirpath, f)
+                        rel = "lib/" + os.path.relpath(full, jni)
+                        if rel not in z.namelist():
+                            z.write(full, rel)
+    aligned = os.path.join(BUILD, "aligned.apk")
+    run([os.path.join(BT, "zipalign"), "-f", "-p", "4", unsigned, aligned])
+
+    # 10) Sign with the fixed keystore (env from signing.env, never printed)
+    signing = {}
+    for line in open(os.path.expanduser("~/workspace/manu-da-game-signing/signing.env")):
+        line = line.strip()
+        if line and "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            signing[k.strip()] = v.strip().strip('"').strip("'")
+    out_name = f"manu-da-v{VERSION_NAME}.apk" if RELEASE else f"manu-da-v{VERSION_NAME}-debug.apk"
+    out_apk = os.path.join(ROOT, out_name)
+    run([os.path.join(BT, "apksigner"), "sign",
+         "--ks", signing["MANUDA_KEYSTORE"],
+         "--ks-pass", "env:MANUDA_KS_PASS",
+         "--key-pass", "env:MANUDA_KEY_PASS",
+         "--ks-key-alias", signing.get("MANUDA_KEY_ALIAS", "manuda"),
+         "--out", out_apk, aligned],
+        env=dict(os.environ,
+                 MANUDA_KS_PASS=signing["MANUDA_KEYSTORE_PASSWORD"],
+                 MANUDA_KEY_PASS=signing["MANUDA_KEY_PASSWORD"],
+                 JAVA_HOME=JAVA_HOME, PATH=JAVA_HOME + "/bin:" + os.environ["PATH"]))
+    run([os.path.join(BT, "apksigner"), "verify", "--verbose", "--print-certs", out_apk])
+    import hashlib
+    digest = hashlib.sha256(open(out_apk, "rb").read()).hexdigest()
+    open(out_apk + ".sha256", "w").write(f"{digest}  {out_name}\n")
+    print("APK", out_apk, os.path.getsize(out_apk), "sha256", digest)
+
+if __name__ == "__main__":
+    main()
