@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS characters (
   sig TEXT,
   photo_url TEXT,
   photo_candidates JSONB NOT NULL DEFAULT '[]',
+  photo_selected BOOLEAN NOT NULL DEFAULT FALSE, -- اختيار المشرف الصريح: لا يبدّله النظام أبداً
   status TEXT NOT NULL DEFAULT 'pending', -- approved | pending | rejected
   source TEXT NOT NULL DEFAULT 'seed',    -- seed | learned
   sources JSONB NOT NULL DEFAULT '[]',
@@ -43,3 +44,4 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE INDEX IF NOT EXISTS idx_answers_session ON answers(session_id);
 
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_candidates JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_selected BOOLEAN NOT NULL DEFAULT FALSE;

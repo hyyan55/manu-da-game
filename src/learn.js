@@ -167,13 +167,28 @@ async function refreshPendingCharacter({ store, wiki }, character) {
     // فالشعار/النائبة شبه البيضاء تسقط من القائمة لا تبقى
     const hints = [character.name, alias, alias === 'سولجا' ? 'Soulja' : null,
       ...String(character.name || '').split(/[\s«»]+/)].filter((h) => h && h.length >= 3);
-    const photoCandidates = await collectPhotoCandidates(fetchFn, {
+    const collected = await collectPhotoCandidates(fetchFn, {
       primary: [character.photoUrl, ...(character.photoCandidates || []), knownPhoto, ...knownCandidates],
       sources, hints,
     });
-    // اختيار المشرف السابق يبقى إن كان ما زال صالحاً، وإلا أول مرشحة
-    const photoUrl = photoCandidates.includes(character.photoUrl)
-      ? character.photoUrl : (photoCandidates[0] || null);
+    // اختيار المشرف الصريح ثابت: «لا تتغير بعد الاختيار الا عندما انا اريد»
+    // التحديث لا يبدّل الصورة المختارة ولا يعيد ترتيب مرشحاتها ولا يستبدلها
+    // حتى لو ظهرت مرشحات جديدة أو سقطت المختارة من فحص اليوم — الجديدة تُلحق آخراً فقط
+    const adminChose = !!(character.photoSelected && character.photoUrl);
+    let photoCandidates, photoUrl;
+    if (adminChose) {
+      const existing = [...(character.photoCandidates || [])];
+      if (!existing.includes(character.photoUrl)) existing.unshift(character.photoUrl);
+      photoCandidates = [...existing];
+      for (const u of collected)
+        if (!photoCandidates.includes(u) && photoCandidates.length < 8) photoCandidates.push(u);
+      photoUrl = character.photoUrl;
+    } else {
+      photoCandidates = collected;
+      // اختيار سابق غير صريح يبقى إن كان ما زال صالحاً، وإلا أول مرشحة
+      photoUrl = photoCandidates.includes(character.photoUrl)
+        ? character.photoUrl : (photoCandidates[0] || null);
+    }
 
     const patch = {};
     if (photoUrl !== (character.photoUrl || null)) patch.photoUrl = photoUrl;

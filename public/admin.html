@@ -267,8 +267,9 @@ async function load() {
 
     // عدة صور مرشحة: الضغط يختار، والاعتماد يحفظ المختارة
     let selectedPhoto = c.photoUrl || null;
-    const candidates = [...new Set([c.photoUrl, ...(c.photoCandidates || [])].filter(Boolean))];
+    const candidates = [...new Set([...(c.photoCandidates || []), c.photoUrl].filter(Boolean))];
     const picker = el('div', 'photo-picker');
+    const photoMsg = el('p', 'photo-msg');
     picker.appendChild(el('h4', null, candidates.length > 1
       ? 'اختر الصورة المناسبة (' + candidates.length + ')' : 'الصورة'));
     const grid = el('div', 'photo-grid');
@@ -284,8 +285,31 @@ async function load() {
       const t = el('img'); t.src = url; t.alt = ''; t.width = 160; t.height = 92; t.loading = 'lazy';
       t.onerror = () => { b.remove(); };
       b.appendChild(t);
-      b.addEventListener('click', () => { selectedPhoto = url; markSelected(); });
+      b.addEventListener('click', () => choosePhoto(url));
       optionBtns.push(b); grid.appendChild(b);
+    }
+    // الاختيار يُحفظ فور الضغط في القاعدة ويبقى ثابتاً، ولا يتغير
+    // إلا بضغط المشرف على صورة أخرى أو إضافة يدوية يختارها
+    async function choosePhoto(url) {
+      const previous = selectedPhoto;
+      selectedPhoto = url; markSelected();
+      photoMsg.textContent = 'جارٍ حفظ اختيارك…';
+      try {
+        const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ photoUrl: url }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+        if (!r.ok || !d.ok) throw new Error(d.message || 'save failed');
+        if (d.character && d.character.photoUrl && d.character.photoUrl !== url) {
+          addOption(d.character.photoUrl); selectedPhoto = d.character.photoUrl; markSelected();
+        }
+        photoMsg.textContent = 'حُفظ اختيارك ✓ ولن يتغير إلا بإرادتك';
+      } catch {
+        selectedPhoto = previous; markSelected();
+        photoMsg.textContent = 'تعذّر حفظ الاختيار، حاول مجدداً';
+      }
     }
     if (candidates.length) candidates.forEach(addOption);
     else {
@@ -295,10 +319,9 @@ async function load() {
     }
     picker.appendChild(grid);
     const manual = el('div', 'manual-photo');
-    const manualInput = el('input'); manualInput.placeholder = 'أو الصق رابط صورة…';
+    const manualInput = el('input'); manualInput.placeholder = 'أو الصق رابط صورة أو مشاركة…';
     manualInput.setAttribute('aria-label', 'رابط صورة يدوي');
     const manualBtn = el('button', 'ghost', 'تحقق وأضف'); manualBtn.type = 'button';
-    const photoMsg = el('p', 'photo-msg');
     manualBtn.addEventListener('click', async () => {
       const url = manualInput.value.trim();
       if (!url) return;
@@ -311,8 +334,8 @@ async function load() {
         const d = await r.json().catch(() => ({}));
         if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
         if (!d.ok) { photoMsg.textContent = d.message || 'الرابط غير صالح'; return; }
-        addOption(d.url); selectedPhoto = d.url; markSelected();
-        photoMsg.textContent = 'أُضيفت واختيرت ✓'; manualInput.value = '';
+        addOption(d.url); manualInput.value = '';
+        await choosePhoto(d.url);
       } catch { photoMsg.textContent = 'تعذّر التحقق، حاول مجدداً'; }
       finally { manualBtn.disabled = false; }
     });

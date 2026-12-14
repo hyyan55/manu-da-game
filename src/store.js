@@ -14,6 +14,7 @@ function toCharacter(row) {
     traits: row.traits || [], sig: row.sig || null,
     photoUrl: row.photo_url ?? row.photoUrl ?? null,
     photoCandidates: row.photo_candidates ?? row.photoCandidates ?? [],
+    photoSelected: !!(row.photo_selected ?? row.photoSelected),
     status: row.status, source: row.source,
     sources: row.sources || [], confidence: row.confidence ?? null,
     summary: row.summary || null,
@@ -123,7 +124,7 @@ class PgStore {
     const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
       region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name',
       sources: 'sources', summary: 'summary', confidence: 'confidence',
-      photoCandidates: 'photo_candidates' };
+      photoCandidates: 'photo_candidates', photoSelected: 'photo_selected' };
     const sets = [], vals = [];
     for (const [k, col] of Object.entries(allowed)) {
       if (patch[k] !== undefined) {

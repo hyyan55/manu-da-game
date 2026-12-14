@@ -5,7 +5,7 @@ const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
-const { sourceLabels, verifyPhoto } = require('./sources');
+const { sourceLabels, verifyPhoto, resolvePhotoLink } = require('./sources');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -248,13 +248,13 @@ function createApp({ store, gemini, wiki }) {
     res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
   });
-  // التحقق من رابط صورة يلصقه المشرف يدوياً قبل قبوله مرشحة
+  // التحقق من رابط يلصقه المشرف يدوياً: صورة مباشرة أو رابط مشاركة/صفحة
+  // (share.google ونحوه) يُحلّ بأمان وتُستخرج صورته الرئيسية قبل قبوله مرشحة
   app.post('/api/admin/verify-photo', adminAuth, async (req, res) => {
     const url = String(req.body?.url || '').trim();
     const fetchFn = (wiki && wiki.fetch) || fetch;
-    const ok = await verifyPhoto(fetchFn, url);
-    res.json({ ok, url: ok ? url : null,
-      message: ok ? 'صورة صالحة' : 'الرابط ليس صورة حقيقية شغالة' });
+    const result = await resolvePhotoLink(fetchFn, url);
+    res.json({ ok: result.ok, url: result.url, message: result.message });
   });
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
     try {
@@ -272,14 +272,44 @@ function createApp({ store, gemini, wiki }) {
       res.json({ pending });
     } catch (e) { next(e); }
   });
+  // اختيار المشرف للصورة يُحفظ فور الضغط في القاعدة لا عند الاعتماد فقط،
+  // ويبقى ثابتاً بعد إغلاق الصفحة ولا يبدّله تحديث البطاقة أبداً
+  app.post('/api/admin/characters/:slug/photo', adminAuth, async (req, res, next) => {
+    try {
+      const url = String(req.body?.photoUrl || '').trim();
+      const current = (await store.listCharacters()).find((c) => c.slug === req.params.slug);
+      if (!current) return res.status(404).json({ error: 'not_found' });
+      const known = [current.photoUrl, ...(current.photoCandidates || [])].filter(Boolean);
+      let chosen = url;
+      if (!known.includes(url)) {
+        // صورة جديدة (يدوية/رابط مشاركة): تُحلّ وتُفحص قبل أن تصبح اختياراً
+        const fetchFn = (wiki && wiki.fetch) || fetch;
+        const result = await resolvePhotoLink(fetchFn, url);
+        if (!result.ok) return res.status(400).json({ error: 'invalid_photo', message: result.message });
+        chosen = result.url;
+      }
+      const photoCandidates = [...(current.photoCandidates || [])];
+      if (!photoCandidates.includes(chosen)) photoCandidates.push(chosen);
+      const c = await store.updateCharacter(req.params.slug,
+        { photoUrl: chosen, photoSelected: true, photoCandidates });
+      res.json({ ok: true, character: c, message: 'حُفظ اختيارك ✓' });
+    } catch (e) { next(e); }
+  });
   app.post('/api/admin/characters/:slug/approve', adminAuth, async (req, res, next) => {
     try {
       const patch = { status: 'approved' };
       const edit = req.body?.edit;
       if (edit && edit.photoUrl) {
-        const fetchFn = (wiki && wiki.fetch) || fetch;
-        if (!(await verifyPhoto(fetchFn, edit.photoUrl))) {
-          return res.status(400).json({ error: 'invalid_photo', message: 'الصورة المختارة غير صالحة' });
+        const current = (await store.listCharacters()).find((c) => c.slug === req.params.slug);
+        // المختارة المحفوظة لا تُعاد محاكمتها عند الاعتماد: لا تتغير إلا بإرادة المشرف
+        const alreadyChosen = current && current.photoSelected &&
+          current.photoUrl === edit.photoUrl;
+        if (!alreadyChosen) {
+          const fetchFn = (wiki && wiki.fetch) || fetch;
+          if (!(await verifyPhoto(fetchFn, edit.photoUrl))) {
+            return res.status(400).json({ error: 'invalid_photo', message: 'الصورة المختارة غير صالحة' });
+          }
+          patch.photoSelected = true;
         }
       }
       if (edit && typeof edit === 'object') {
