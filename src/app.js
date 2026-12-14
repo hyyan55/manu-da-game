@@ -32,7 +32,7 @@ function createApp({ store, gemini, wiki }) {
   });
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
-  const playLimit = rateLimiter({ windowMs: 60_000, max: 120 });
+  const playLimit = rateLimiter({ windowMs: 60_000, max: 360 }); // يتسع لإعادة تشغيل جلسة مسترجعة
   const learnLimit = rateLimiter({ windowMs: 3600_000, max: 10 });
 
   async function approvedCharacters() {
@@ -89,7 +89,8 @@ function createApp({ store, gemini, wiki }) {
       const { answer } = req.body || {};
       if (!ANSWERS.includes(answer)) return res.status(400).json({ error: 'invalid_answer' });
       const session = await store.getSession(req.params.id);
-      if (!session || session.status !== 'playing' || !session.state.pendingQuestionId) {
+      if (!session) return res.status(404).json({ error: 'session_not_found' });
+      if (session.status !== 'playing' || !session.state.pendingQuestionId) {
         return res.status(404).json({ error: 'session_not_playing' });
       }
       const characters = await approvedCharacters();
@@ -106,7 +107,8 @@ function createApp({ store, gemini, wiki }) {
   app.post('/api/sessions/:id/undo', playLimit, async (req, res, next) => {
     try {
       const session = await store.getSession(req.params.id);
-      if (!session || !session.state.answers.length) {
+      if (!session) return res.status(404).json({ error: 'session_not_found' });
+      if (!session.state.answers.length) {
         return res.status(404).json({ error: 'nothing_to_undo' });
       }
       const characters = await approvedCharacters();
@@ -126,7 +128,8 @@ function createApp({ store, gemini, wiki }) {
   app.post('/api/sessions/:id/confirm-announce', playLimit, async (req, res, next) => {
     try {
       const session = await store.getSession(req.params.id);
-      if (!session || session.status !== 'announced') {
+      if (!session) return res.status(404).json({ error: 'session_not_found' });
+      if (session.status !== 'announced') {
         return res.status(404).json({ error: 'no_announcement' });
       }
       await store.updateSession(session.id, { status: 'finished' });
@@ -138,7 +141,8 @@ function createApp({ store, gemini, wiki }) {
   app.post('/api/sessions/:id/reject-announce', playLimit, async (req, res, next) => {
     try {
       const session = await store.getSession(req.params.id);
-      if (!session || session.status !== 'announced' || !session.announced_slug) {
+      if (!session) return res.status(404).json({ error: 'session_not_found' });
+      if (session.status !== 'announced' || !session.announced_slug) {
         return res.status(404).json({ error: 'no_announcement' });
       }
       const state = engine.rejectAnnouncement(session.state, session.announced_slug);

@@ -1,7 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const screens = ['start', 'question', 'announce', 'giveup'];
-let sessionId = null;
 let busy = false;
 
 const SPEECH = {
@@ -26,15 +25,26 @@ function fail(msg) {
   e.hidden = !msg;
 }
 async function api(path, body) {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body || {}),
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+  } catch (e) {
+    const err = new Error('network'); err.network = true; throw err;
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'خطأ في الاتصال');
+  if (!res.ok) {
+    const err = new Error(data.error || 'خطأ في الاتصال');
+    err.code = data.error; err.status = res.status;
+    throw err;
+  }
   return data;
 }
+// عميل الجلسة: يسترجع الجلسة تلقائياً بإعادة تشغيل الإجابات إذا ضاعت من السيرفر
+const game = window.ManuSession.createGameClient({ request: api });
 function render(step) {
   fail('');
   if (step.type === 'question') {
@@ -73,9 +83,7 @@ async function guard(fn) {
   }
 }
 async function start() {
-  const step = await api('/api/sessions');
-  sessionId = step.sessionId;
-  render(step);
+  render(await game.start());
 }
 $('btn-start').addEventListener('click', () => guard(start));
 $('btn-again').addEventListener('click', () => guard(start));
@@ -87,18 +95,18 @@ document.querySelectorAll('[data-answer]').forEach((btn) => {
       setMood('unsure');
       setTimeout(() => { if (document.body.dataset.screen === 'question') setMood('thinking'); }, 1600);
     }
-    render(await api(`/api/sessions/${sessionId}/answer`, { answer: btn.dataset.answer }));
+    render(await game.answer(btn.dataset.answer));
   }));
 });
 $('btn-correct').addEventListener('click', () => guard(async () => {
-  await api(`/api/sessions/${sessionId}/confirm-announce`);
+  await game.confirm();
   $('announce-actions').hidden = true;
   $('btn-again').hidden = false;
   setMood('happy');
 }));
 $('btn-wrong').addEventListener('click', () => guard(async () => {
   setMood('sorry');
-  const step = await api(`/api/sessions/${sessionId}/reject-announce`);
+  const step = await game.reject();
   render(step);
   if (step.type === 'question') {
     setMood('sorry');
@@ -106,7 +114,7 @@ $('btn-wrong').addEventListener('click', () => guard(async () => {
   }
 }));
 $('btn-undo').addEventListener('click', () => guard(async () => {
-  render(await api(`/api/sessions/${sessionId}/undo`));
+  render(await game.undo());
 }));
 $('btn-learn').addEventListener('click', () => guard(async () => {
   const name = $('learn-name').value.trim();
