@@ -4,53 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مراجعة الشخصيات — منو ده؟</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=5">
 <style>
-  body { place-items: start center; }
-  .card { width: min(560px, 100%); text-align: right; padding: 22px 18px; }
-  .card h1 { font-size: 1.55rem; }
-  .item { border: 1px solid #e4e7ec; border-radius: 18px; padding: 16px; margin: 14px 0; overflow: hidden; }
+  .card { width: min(560px, 100%); margin: 0 auto; text-align: right; padding: 22px 18px;
+    background: #fffaf0; border: 2px solid var(--line); border-radius: 6px;
+    box-shadow: 5px 5px 0 rgba(43,29,18,.85); }
+  .card h1 { font-size: 1.9rem; }
+  .item { border: 2px solid var(--line); border-radius: 6px; padding: 16px; margin: 14px 0; overflow: hidden; background: #fff; }
   .head { display: flex; gap: 14px; align-items: center; }
-  .head img { width: 84px; height: 84px; object-fit: cover; border-radius: 16px; flex: none; background: #eef2f7; }
-  .head h3 { margin: 0 0 4px; font-size: 1.2rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .field-line { color: #667085; margin: 0; font-size: .95rem; }
+  .head img { width: 84px; height: 104px; object-fit: cover; object-position: 50% 20%;
+    border: 2px solid var(--line); border-radius: 999px 999px 4px 4px; flex: none; background: var(--paper-2); }
+  .head h3 { margin: 0 0 4px; font-family: "Amiri", serif; font-size: 1.45rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .field-line { color: var(--clay-dark); font-weight: 700; margin: 0; font-size: .95rem; }
   .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
-  .fact { background: #f8f9fb; border-radius: 12px; padding: 8px 12px; font-size: .92rem; }
-  .fact b { display: block; color: #98a2b3; font-size: .78rem; font-weight: 600; margin-bottom: 2px; }
+  .fact { background: var(--paper); border: 1.5px solid rgba(43,29,18,.4); border-radius: 4px; padding: 8px 12px; font-size: .92rem; }
+  .fact b { display: block; color: var(--ink-soft); font-size: .78rem; font-weight: 700; margin-bottom: 2px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
-  .chip { background: #fff8e6; border: 1px solid #e8d9ae; color: #6b5a1e;
-          border-radius: 999px; padding: 3px 11px; font-size: .85rem; }
-  .summary { color: #445; line-height: 1.8; font-size: .95rem; margin: 10px 0 0; overflow-wrap: anywhere; }
+  .chip { background: var(--paper-2); border: 1.5px solid var(--line); color: var(--ink);
+          border-radius: 999px; padding: 3px 11px; font-size: .85rem; font-weight: 600; }
+  .summary { color: var(--ink-soft); line-height: 1.8; font-size: .95rem; margin: 10px 0 0; overflow-wrap: anywhere; }
   .source { margin: 10px 0 0; font-size: .92rem; }
-  .source a { color: #2878e8; text-decoration: none; font-weight: 600; }
+  .source a { color: var(--clay-dark); text-decoration: underline; font-weight: 700; }
   details { margin-top: 12px; }
-  summary { cursor: pointer; color: #667085; font-size: .92rem; padding: 6px 0; }
-  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 12px;
-             border: 1px solid #d0d5dd; padding: 10px; direction: ltr; text-align: left; }
+  summary { cursor: pointer; color: var(--ink-soft); font-size: .92rem; font-weight: 600; padding: 6px 0; }
+  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 4px;
+             border: 2px solid var(--line); padding: 10px; direction: ltr; text-align: left; background: #fff; }
   .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 14px; }
-  button.reject { border-color: #f0c6c0; color: #b42318; background: #fff7f6; }
-  .empty { text-align: center; color: #667085; padding: 24px 0; }
-  .login-card { max-width: 400px; margin: 8vh auto 0; text-align: center; }
-  .login-card .badge { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%;
-    background: #101d35; color: #d5b45c; display: grid; place-items: center; font-size: 1.7rem;
-    border: 3px solid #d5b45c; }
-  .login-card label { display: block; text-align: right; font-weight: 600; margin: 14px 0 6px; }
+  button.reject { border-color: var(--clay-dark); color: var(--clay-dark); background: #fffaf0; font-weight: 700; }
+  button.reject:hover { background: #f6e3d8; }
+  .empty { text-align: center; color: var(--ink-soft); padding: 24px 0; font-weight: 600; }
+  .login-card { max-width: 400px; margin: 6vh auto 0; text-align: center; }
+  .login-card .badge { width: 62px; height: 62px; margin: 0 auto 14px; border-radius: 4px;
+    background: var(--clay); color: var(--paper); display: grid; place-items: center;
+    font-family: "Amiri", serif; font-size: 2rem; font-weight: 700;
+    border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }
+  .login-card label { display: block; text-align: right; font-weight: 700; margin: 14px 0 6px; }
   .login-card input { text-align: right; margin-bottom: 0; }
-  .login-card input:focus { outline: 2px solid #2878e8; border-color: #2878e8; }
   .pass-wrap { position: relative; }
   .pass-wrap input { padding-left: 64px; }
   .toggle-pass { position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
-    width: auto; border: none; background: none; color: #2878e8; font-size: .9rem; padding: 6px 8px; }
-  .login-error { background: #fef3f2; border: 1px solid #f0c6c0; color: #b42318;
-    border-radius: 12px; padding: 10px 14px; margin: 14px 0 0; display: none; }
+    width: auto; min-height: 0; border: none; background: none; box-shadow: none;
+    color: var(--clay-dark); font-size: .9rem; font-weight: 700; padding: 6px 8px; }
+  .toggle-pass:hover { background: none; }
+  .login-error { background: #f6e3d8; border: 2px solid var(--clay-dark); color: var(--clay-dark);
+    border-radius: 4px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 700; }
   .login-card button.primary { margin-top: 18px; }
   .panel-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
   .logout { width: auto; flex: none; font-size: .95rem; padding: 9px 16px; }
+  .admin-wrap { width: min(600px, 100%); margin: 0 auto; padding: 14px 16px 28px; }
+  .admin-wrap .pattern { margin-bottom: 16px; }
 </style>
 </head>
 <body>
+<div class="admin-wrap">
+<div class="pattern" aria-hidden="true"></div>
 <main class="card login-card" id="login-view" hidden>
-  <div class="badge">🔐</div>
+  <div class="badge">؟</div>
   <h1>لوحة المشرف</h1>
   <p class="lead">سجّل الدخول لمراجعة الشخصيات المتعلمة</p>
   <form id="login-form">
@@ -73,6 +85,7 @@
   <p class="lead">شخصيات كتبها لاعبون وبحث عنها النظام. راجع الاسم والصورة والمصدر والصفات، فلا تدخل اللعب إلا بعد اعتمادك.</p>
   <div id="list">جارٍ التحميل…</div>
 </main>
+</div>
 <script>
 const FIELDS = {"singer": "الغناء", "football": "كرة القدم", "writer": "الأدب والشعر", "politics": "السياسة والحكم", "acting": "التمثيل والكوميديا", "media": "الإعلام والصحافة", "religion": "الدين والتصوف", "society": "المجتمع والعلم والأعمال", "sport": "رياضات أخرى غير كرة القدم"};
 const TRAIT_LABELS = {"oud": "تغنّي بمصاحبة العود", "national": "للشخصية أعمال وطنية مشهورة", "heritage": "تغنّي أغاني تراثية", "hakiba": "تنتمي لجيل أغاني الحقيبة", "modern": "أسلوب الغنائي حديث/شبابي", "daluka": "يرتبط غناء بالدلوكة", "tambour": "تغنّي بمصاحبة الطنبور", "composer": "تلحّن أعمالها بنفسها", "pioneer": "تُعدّ من الروّاد الأوائل في مجالها", "nickname": "للشخصية لقب مشهور يعرفها به الجمهور", "diaspora": "عاشت فترة طويلة خارج السودان", "social": "شهرة مرتبطة بالسوشيال ميديا", "hilal": "يرتبط اسم بنادي الهلال", "merrikh": "يرتبط اسم بنادي المريخ", "national_team": "لعبت للمنتخب الوطني", "striker": "مهاجم", "midfielder": "لاعب وسط", "defender": "مدافع", "goalkeeper": "حارس مرمى", "captain": "حملت شارة الكابتن", "abroad": "احترفت خارج السودان", "poet": "شاعر/شاعرة", "novelist": "كتبت روايات مشهورة", "dialect": "تكتب بالعامية السودانية", "professor": "أستاذ جامعي", "english": "تكتب بالإنجليزية", "playwright": "كتبت للمسرح", "journalist": "تعمل في الصحافة", "president": "تولّت رئاسة الدولة", "pm": "تولّت رئاسة الحكومة", "minister": "تولّت منصباً وزارياً", "military": "للشخصية خلفية عسكرية", "army_chief": "قائد للجيش", "rsf": "ترتبط بقوات الدعم السريع", "army": "من قيادات الجيش", "coup": "وصلت للحكم بانقلاب عسكري", "party": "ترتبط بحزب سياسي", "islamist": "تنتمي للتيار الإسلامي", "leftist": "تنتمي لليسار", "ansar": "ترتبط بطائفة الأنصار", "rebel": "قادت حركة مسلحة", "governor": "تولّت منصب والي", "vice_president": "تولّت منصب نائب رئيس", "diplomat": "عملت في السلك الدبلوماسي", "economist": "خبير اقتصادي", "parliament": "دخلت البرلمان", "women": "عُرفت بالدفاع عن قضايا المرأة", "comedian": "كوميدية", "theatre": "تعمل في المسرح", "tv": "تظهر في التلفزيون", "actor": "ممثل/ممثلة", "actress": "ممثلة", "director": "تعمل في الإخراج", "columnist": "تكتب عموداً صحفياً", "radio": "تعمل في الإذاعة", "presenter": "تقدّم برامج", "sufi": "صوفية", "sheikh": "تُلقّب بالشيخ", "madah": "عُرفت بالمدائح النبوية", "qadiriyya": "تنتمي للطريقة القادرية", "khatmiyya": "تنتمي للطريقة الختمية", "burhaniyya": "تنتمي للطريقة البرهانية", "scholar": "عالم دين", "imam": "إمام مسجد", "preacher": "داعية", "salafi": "تنتمي للتيار السلفي", "education": "عُرفت بخدمة التعليم", "doctor": "طبيب/طبيبة", "union": "قادت عملاً نقابياً", "activist": "عُرفت بالنشاط العام/الثوري", "businessman": "رجل/سيدة أعمال", "football_admin": "أدارت نادي كرة قدم", "historian": "مؤرخ", "writer": "للشخصية مؤلفات منشورة", "athletics": "من ألعاب القوى", "olympic": "شاركت في الأولمبياد", "medal": "نالت ميدالية أولمبية", "world_champion": "نالت بطولة عالم", "retired": "اعتزلت أو توقفت عن نشاطها الأساسي", "current": "تشغل منصباً رسمياً حالياً", "orchestra": "تغنّي مع فرقة موسيقية", "radio_songs": "بُثّت أغاني عبر إذاعة أم درمان في عصرها الذهبي", "album": "أصدرت ألبومات غنائية مسجلة", "wedding_singer": "اشتهرت بالغناء في حفلات الأعراس والمناسبات", "aghani_program": "شاركت في برنامج «أغاني وأغاني»", "love_songs": "اشتهرت بأغاني عاطفية", "fusha_songs": "غنّت قصائد بالفصحى", "lyricist": "تكتب كلمات أغانيها", "madih_singer": "تغنّي المديح النبوي أيضاً", "folk_region": "ترتبط أغاني بتراث منطقة سودانية محددة", "revolutionary": "للشخصية أعمال حماسية/ثورية مشهورة", "winger": "جناح هجومي", "fullback": "ظهير", "centre_back": "قلب دفاع", "defensive_mid": "لاعب ارتكاز دفاعي", "playmaker": "صانع ألعاب", "centre_forward": "رأس حربة صريح", "continental_club": "لعبت مع ناديها في بطولات أفريقيا للأندية", "league_title": "فازت بالدوري السوداني الممتاز", "both_clubs": "لعبت للهلال والمريخ معاً", "afcon": "شاركت في كأس أمم أفريقيا", "national_captain": "حملت شارة كابتن المنتخب الوطني", "current_player": "ما زالت تلعب حالياً", "libya_pro": "احترفت في الدوري الليبي", "african_title": "فازت ببطولة أفريقية للأندية", "diwan": "صدر للشخصية ديوان شعر", "short_stories": "كتبت قصصاً قصيرة", "literary_prize": "نالت جائزة أدبية عربية أو عالمية", "translated": "تُرجمت أعمال إلى لغات أخرى", "political_poetry": "عُرف شعر بالطابع السياسي/الوطني", "sufi_poetry": "في شعر نَفَس صوفي واضح", "fusha_poetry": "تكتب الشعر بالفصحى", "arab_publishing": "نُشرت أعمال خارج السودان", "foreign_minister": "تولّت وزارة الخارجية", "defence_minister": "تولّت وزارة الدفاع", "party_leader": "قادت حزباً سياسياً", "umma_party": "ترتبط بحزب الأمة", "ncp": "ارتبطت بالمؤتمر الوطني", "transitional_gov": "شاركت في حكومة انتقالية بعد ثورة", "war2023": "طرف قيادي في حرب 2023", "elected_office": "وصلت إلى منصبها بانتخابات ديمقراطية", "overthrown": "أُطيح ببانقلاب أو ثورة", "sovereign_council": "كانت عضواً في مجلس السيادة", "security_chief": "تولّت إدارة جهاز الأمن والمخابرات", "darfur_link": "ترتبط بدارفور ارتباطاً مباشراً", "radio_drama": "عملت في الدراما الإذاعية", "tv_series": "شاركت في مسلسلات تلفزيونية", "youtube_comedy": "تقدّم محتوى كوميدياً على يوتيوب/السوشيال", "serious_drama": "عُرفت بأدوار درامية جادة", "fixed_character": "اشتهرت بشخصية كوميدية ثابتة", "editor_in_chief": "ترأست تحرير صحيفة", "talk_show": "قدّمت برنامجاً حوارياً تلفزيونياً", "correspondent": "عملت مراسلة لقناة عربية", "media_founder": "أسست صحيفة أو قناة", "sports_media": "بدأت من الإعلام الرياضي", "tariqa_founder": "أسست طريقة صوفية", "tomb_shrine": "للشخصية قبة/ضريح مشهور يُزار", "friday_preacher": "عُرفت بخطب الجمعة", "online_lectures": "تنتشر محاضرات على السوشيال ميديا", "ansar_sunna": "ترتبط بجماعة أنصار السنة", "khalifa": "خليفة/مرشد طريقة صوفية", "company_founder": "أسست شركة أو مجموعة أعمال", "club_president": "ترأست نادي كرة قدم", "executed": "أُعدمت", "communist_leader": "كانت من قيادات الحزب الشيوعي", "protest2019": "برزت في ثورة ديسمبر 2018", "human_rights": "عُرفت بالدفاع عن حقوق الإنسان", "un_role": "شغلت منصباً في الأمم المتحدة أو منظماتها", "industry": "ارتبطت أعمال بالصناعة", "middle_distance": "تخصصت في سباقات 400/800 متر", "high_jump": "تخصصت في الوثب العالي", "african_games_gold": "نالت ذهبية الألعاب الأفريقية", "world_championship": "شاركت في بطولة العالم لألعاب القوى", "national_record": "تحمل رقماً قياسياً سودانياً في تخصصها", "prison": "سُجنت بسبب مواقفها أو نشاطها", "race800": "تخصصت في سباق 800 متر", "race400": "تخصصت في سباق 400 متر", "abroad_now": "تقيم حالياً خارج السودان"};
