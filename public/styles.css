@@ -1,4 +1,4 @@
-/* منو ده؟ — v9: تخطيط على نمط أكيناتور بألوان فاتحة وبهويتنا: سماوي هادئ، جنّي كبير على الجنب، صندوق سؤال برقمه، إجابات قائمة عمودية — كل صورة بمقاس صريح */
+/* منو ده؟ — v10: إصلاح شاشة البداية (فقاعة واحدة بجانب الجنّي وسطر فكرة هادئ تحتها، بلا فقاعة شاردة ولا قصّ للعنوان) فوق تخطيط v9 على نمط أكيناتور */
 :root {
   --sky-1: #6ea8dd;
   --sky-2: #a8cfee;
@@ -30,7 +30,7 @@ body {
 .app {
   width: min(520px, 100%); margin: 0 auto; min-height: 100dvh;
   display: flex; flex-direction: column;
-  padding: max(12px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
+  padding: max(18px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
 }
 
 /* الترويسة: الشعار والاسم أعلى المنتصف */
@@ -42,7 +42,7 @@ body {
   box-shadow: 0 6px 16px rgba(15, 51, 84, .28);
 }
 .brand-logo img { width: 44px; height: 44px; max-width: 44px; max-height: 44px; object-fit: contain; display: block; }
-h1 { margin: 0; color: var(--ink); font-size: 1.9rem; font-weight: 900; line-height: 1.15; }
+h1 { margin: 0; color: var(--ink); font-size: 1.9rem; font-weight: 900; line-height: 1.35; padding-block: 2px; }
 .topbar h1 {
   color: var(--navy-dark); font-size: 2.15rem; letter-spacing: -.5px; white-space: nowrap;
   text-shadow: 0 2px 0 rgba(255, 255, 255, .75);
@@ -93,24 +93,23 @@ body[data-mood="sad"] .f-puzzled { opacity: 1; }
 }
 body[data-screen="question"] .speech { display: none; }
 
-/* شاشة البداية: جنّي كبير في المنتصف وفقاعتان جانبيتان وزر العب */
-body[data-screen="start"] .scene { display: block; position: relative; text-align: center; }
-body[data-screen="start"] .portrait { width: 198px; height: 382px; margin: 2px auto 0; }
-body[data-screen="start"] .speech {
-  position: absolute; top: 74px; right: 0; width: 148px; margin: 0;
-  font-size: 1.02rem; text-align: right; z-index: 2;
+/* شاشة البداية: جنّي كبير وفقاعة ترحيب واحدة بجانبه، وسطر فكرة اللعبة هادئ تحتها فوق زر العب — بلا عناصر مطلقة الموضع تفيض أو تتراكب */
+body[data-screen="start"] .scene {
+  grid-template-columns: 166px minmax(0, 1fr);
+  grid-template-areas: "genie speech" "panel panel";
+  align-items: center; row-gap: 4px;
 }
+body[data-screen="start"] .portrait { width: 166px; height: 320px; margin: 0 auto; }
+body[data-screen="start"] .speech {
+  position: relative; width: auto; max-width: 210px; margin: 0;
+  justify-self: start; font-size: 1.08rem; text-align: right;
+}
+body[data-screen="start"] .speech::after { left: auto; right: -8px; }
 .start-panel { text-align: center; }
 .bubble-lead {
-  position: absolute; top: 128px; left: 0; width: 152px; z-index: 2;
-  background: var(--card); border-radius: 16px; padding: 12px 14px; margin: 0;
-  color: var(--ink); font-size: .98rem; font-weight: 700; line-height: 1.65; text-align: right;
-  box-shadow: 0 10px 22px rgba(15, 51, 84, .20);
-}
-.bubble-lead::after {
-  content: ""; position: absolute; top: 34px; right: -8px;
-  transform: rotate(45deg);
-  width: 16px; height: 16px; background: #fff; border-radius: 3px;
+  max-width: 340px; margin: 4px auto 12px; padding: 0;
+  color: var(--navy); font-size: 1.04rem; font-weight: 800; line-height: 1.65; text-align: center;
+  text-shadow: 0 1px 0 rgba(255,255,255,.6);
 }
 
 /* اللوحات */
@@ -234,14 +233,19 @@ input::placeholder { color: #8aa5b8; }
   .scene { grid-template-columns: minmax(0, 1fr) 128px; }
   .portrait { width: 128px; height: 247px; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 112px; height: 216px; }
-  body[data-screen="start"] .portrait { width: 172px; height: 332px; }
-  body[data-screen="start"] .speech, .bubble-lead { width: 132px; font-size: .94rem; }
+  body[data-screen="start"] .scene { grid-template-columns: 148px minmax(0, 1fr); }
+  body[data-screen="start"] .portrait { width: 148px; height: 285px; }
+  body[data-screen="start"] .speech { font-size: .98rem; padding: 10px 12px; }
+  body[data-screen="start"] .topbar h1 { font-size: 2.35rem; }
   .question { font-size: 1.22rem; }
 }
 @media (max-height: 700px) {
   .portrait { width: 124px; height: 239px; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 108px; height: 208px; }
-  body[data-screen="start"] .portrait { width: 158px; height: 305px; }
+  body[data-screen="start"] .scene { grid-template-columns: 138px minmax(0, 1fr); }
+  body[data-screen="start"] .portrait { width: 138px; height: 266px; }
+  body[data-screen="start"] .topbar h1 { font-size: 2.3rem; }
+  .bubble-lead { font-size: .98rem; margin-bottom: 8px; }
   .answers button { min-height: 47px; }
   .qbox { min-height: 92px; }
   .photo-frame { width: 128px; height: 160px; }
