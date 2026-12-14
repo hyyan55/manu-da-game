@@ -5,6 +5,7 @@ const { FIELDS, TRAITS, deriveComboTraits } = require('./questions');
 const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
 const { cleanSources, collectPhotoCandidates, dedupeSources } = require('./sources');
+const { normalizePhotoChoice } = require('./photo-choice');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -358,6 +359,8 @@ async function refreshPendingCharacter({ store, wiki }, character) {
       }
     }
 
+    // تنظيف ازدواج قديم عند التحديث: مختارة واحدة فقط هي المحفوظة فعلياً
+    ({ photoUrl, photoCandidates } = normalizePhotoChoice({ photoUrl, photoCandidates }));
     const patch = { ...richPatch };
     if (photoUrl !== (character.photoUrl || null)) patch.photoUrl = photoUrl;
     if (JSON.stringify(photoCandidates) !== JSON.stringify(character.photoCandidates || []))

@@ -5,16 +5,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { normalizeName } = require('./normalize');
+const { normalizePhotoChoice } = require('./photo-choice');
 
 function toCharacter(row) {
   if (!row) return null;
+  // تنظيف ازدواج قديم عند العرض: مختارة واحدة فقط هي المحفوظة فعلياً،
+  // والافتراضية لا تبقى بين المرشحات إن وُجدت صورة حقيقية
+  const photo = normalizePhotoChoice({
+    photoUrl: row.photo_url ?? row.photoUrl ?? null,
+    photoCandidates: row.photo_candidates ?? row.photoCandidates ?? [],
+  });
   return {
     slug: row.slug, name: row.name, field: row.field,
     male: !!row.male, alive: !!row.alive, era: row.era, region: row.region,
     traits: row.traits || [], sig: row.sig || null,
     sigs: row.sigs || [], facts: row.facts || {},
-    photoUrl: row.photo_url ?? row.photoUrl ?? null,
-    photoCandidates: row.photo_candidates ?? row.photoCandidates ?? [],
+    photoUrl: photo.photoUrl,
+    photoCandidates: photo.photoCandidates,
     photoSelected: !!(row.photo_selected ?? row.photoSelected),
     status: row.status, source: row.source,
     sources: row.sources || [], confidence: row.confidence ?? null,
@@ -70,7 +77,8 @@ class FileStore {
     return toCharacter(this.data.characters.find((c) => normalizeName(c.name) === norm));
   }
   async insertCharacter(c) {
-    const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
+    const photo = normalizePhotoChoice(c);
+    const row = { ...c, ...photo, photo_url: photo.photoUrl, normalized_name: normalizeName(c.name) };
     this.data.characters.push(row); this.save();
     return toCharacter(row);
   }
@@ -78,7 +86,17 @@ class FileStore {
     const row = this.data.characters.find((c) => c.slug === slug);
     if (!row) return null;
     Object.assign(row, patch);
-    if (patch.photoUrl !== undefined) row.photo_url = patch.photoUrl;
+    if (patch.photoUrl !== undefined || patch.photoCandidates !== undefined ||
+        patch.photoSelected !== undefined) {
+      // اختيار جديد يلغي السابق في القاعدة: واحدة فقط، بلا افتراضية مكررة
+      const photo = normalizePhotoChoice({
+        photoUrl: row.photoUrl ?? row.photo_url ?? null,
+        photoCandidates: row.photoCandidates || [],
+      });
+      row.photoUrl = photo.photoUrl;
+      row.photoCandidates = photo.photoCandidates;
+      row.photo_url = photo.photoUrl;
+    }
     this.save();
     return toCharacter(row);
   }
@@ -164,6 +182,7 @@ class PgStore {
     return toCharacter(rows[0]);
   }
   async insertCharacter(c) {
+    c = { ...c, ...normalizePhotoChoice(c) };
     const { rows } = await this.pool.query(
       `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,photo_candidates,status,source,sources,confidence,summary,search_count,last_searched_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
@@ -175,6 +194,20 @@ class PgStore {
     return toCharacter(rows[0]);
   }
   async updateCharacter(slug, patch) {
+    if (patch.photoUrl !== undefined || patch.photoCandidates !== undefined ||
+        patch.photoSelected !== undefined) {
+      // دمج مع الحالي ثم تنظيف: اختيار جديد واحد فقط يُكتب في القاعدة،
+      // وأي افتراضية/ازدواج قديم في المرشحات يُحذف عند هذا التحديث
+      const { rows: cur } = await this.pool.query(
+        'SELECT photo_url, photo_candidates FROM characters WHERE slug=$1', [slug]);
+      if (!cur[0]) return null;
+      const photo = normalizePhotoChoice({
+        photoUrl: patch.photoUrl !== undefined ? patch.photoUrl : cur[0].photo_url,
+        photoCandidates: patch.photoCandidates !== undefined
+          ? patch.photoCandidates : (cur[0].photo_candidates || []),
+      });
+      patch = { ...patch, photoUrl: photo.photoUrl, photoCandidates: photo.photoCandidates };
+    }
     const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
       region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name',
       sources: 'sources', summary: 'summary', confidence: 'confidence',

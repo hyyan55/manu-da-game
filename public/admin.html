@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="styles.css?v=25">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -345,9 +345,15 @@ function buildCard(c) {
       item.appendChild(sources);
     }
 
-    // عدة صور مرشحة: الضغط يختار، والاعتماد يحفظ المختارة
-    let selectedPhoto = c.photoUrl || null;
-    const candidates = [...new Set([...(c.photoCandidates || []), c.photoUrl].filter(Boolean))];
+    // عدة صور مرشحة: مختارة واحدة فقط دائماً. الافتراضية ليست مرشحة
+    // ولا تُعلَّم «مختارة» إن وُجدت صورة حقيقية مختارة، وأي اختيار جديد
+    // يلغي علامة السابق فوراً في الواجهة والقاعدة
+    const isDefaultPhoto = (u) => !!u &&
+      String(u).trim().split(/[?#]/)[0].toLowerCase().endsWith('default-avatar.svg');
+    const candidates = [...new Set([...(c.photoCandidates || []), c.photoUrl]
+      .filter((u) => u && !isDefaultPhoto(u)))];
+    let selectedPhoto = (c.photoUrl && !isDefaultPhoto(c.photoUrl))
+      ? c.photoUrl : (candidates[0] || null);
     const picker = el('div', 'photo-picker');
     const photoMsg = el('p', 'photo-msg');
     picker.appendChild(el('h4', null, candidates.length > 1
@@ -355,48 +361,73 @@ function buildCard(c) {
     const grid = el('div', 'photo-grid');
     const optionBtns = [];
     function markSelected() {
-      for (const b of optionBtns) b.classList.toggle('selected', b.dataset.url === selectedPhoto);
+      // واحدة فقط تحمل العلامة حتى لو تكرر رابط في البيانات القديمة
+      let marked = false;
+      for (const b of optionBtns) {
+        const on = !marked && b.dataset.url === (selectedPhoto || 'default-avatar.svg');
+        b.classList.toggle('selected', on);
+        if (on) marked = true;
+      }
       img.src = selectedPhoto || 'default-avatar.svg';
     }
+    function removeOption(b) {
+      const i = optionBtns.indexOf(b);
+      if (i >= 0) optionBtns.splice(i, 1);
+      b.remove();
+    }
     function addOption(url) {
-      if (optionBtns.some((b) => b.dataset.url === url)) return;
+      if (!url || optionBtns.some((b) => b.dataset.url === url)) return;
+      if (isDefaultPhoto(url)) {
+        if (optionBtns.some((b) => !isDefaultPhoto(b.dataset.url))) return;
+      } else {
+        // صورة حقيقية دخلت: الافتراضية تخرج من الشبكة نهائياً بعلامتها
+        for (const b of [...optionBtns])
+          if (isDefaultPhoto(b.dataset.url)) removeOption(b);
+      }
       const b = el('button', 'photo-option'); b.type = 'button'; b.dataset.url = url;
       b.setAttribute('aria-label', 'اختيار هذه الصورة');
       const t = el('img'); t.src = url; t.alt = ''; t.width = 160; t.height = 92; t.loading = 'lazy';
-      t.onerror = () => { b.remove(); };
+      t.onerror = () => { removeOption(b); markSelected(); };
       b.appendChild(t);
-      b.addEventListener('click', () => choosePhoto(url));
+      if (!isDefaultPhoto(url)) b.addEventListener('click', () => choosePhoto(url));
       optionBtns.push(b); grid.appendChild(b);
     }
     // الاختيار يُحفظ فور الضغط في القاعدة ويبقى ثابتاً، ولا يتغير
     // إلا بضغط المشرف على صورة أخرى أو إضافة يدوية يختارها
-    async function choosePhoto(url) {
+    // حفظ الاختيارات المتتالية بترتيب الضغط نفسه: رد متأخر لاختيار سابق
+    // لا يلغي الأحدث في الواجهة ولا في القاعدة
+    let chooseSeq = 0;
+    let saveQueue = Promise.resolve();
+    function choosePhoto(url) {
+      const seq = ++chooseSeq;
       const previous = selectedPhoto;
       selectedPhoto = url; markSelected();
       photoMsg.textContent = 'جارٍ حفظ اختيارك…';
-      try {
-        const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ photoUrl: url }),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
-        if (!r.ok || !d.ok) throw new Error(d.message || 'save failed');
-        if (d.character && d.character.photoUrl && d.character.photoUrl !== url) {
-          addOption(d.character.photoUrl); selectedPhoto = d.character.photoUrl; markSelected();
+      const run = async () => {
+        try {
+          const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo`, {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ photoUrl: url }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+          if (!r.ok || !d.ok) throw new Error(d.message || 'save failed');
+          if (seq !== chooseSeq) return;
+          if (d.character && d.character.photoUrl && d.character.photoUrl !== url) {
+            addOption(d.character.photoUrl); selectedPhoto = d.character.photoUrl; markSelected();
+          }
+          photoMsg.textContent = 'حُفظ اختيارك ✓ ولن يتغير إلا بإرادتك';
+        } catch {
+          if (seq !== chooseSeq) return;
+          selectedPhoto = previous; markSelected();
+          photoMsg.textContent = 'تعذّر حفظ الاختيار، حاول مجدداً';
         }
-        photoMsg.textContent = 'حُفظ اختيارك ✓ ولن يتغير إلا بإرادتك';
-      } catch {
-        selectedPhoto = previous; markSelected();
-        photoMsg.textContent = 'تعذّر حفظ الاختيار، حاول مجدداً';
-      }
+      };
+      saveQueue = saveQueue.then(run, run);
+      return saveQueue;
     }
     if (candidates.length) candidates.forEach(addOption);
-    else {
-      const b = el('button', 'photo-option selected'); b.type = 'button';
-      const t = el('img'); t.src = 'default-avatar.svg'; t.alt = ''; t.width = 160; t.height = 92;
-      b.appendChild(t); grid.appendChild(b);
-    }
+    else addOption('default-avatar.svg');
     picker.appendChild(grid);
     const manual = el('div', 'manual-photo');
     const manualInput = el('input'); manualInput.placeholder = 'أو الصق رابط صورة أو مشاركة…';
@@ -464,8 +495,10 @@ function buildCard(c) {
         photoMsg.textContent = 'الملف ليس صورة، اختر صورة من المعرض'; return;
       }
       galleryBtn.disabled = true; photoMsg.textContent = 'جارٍ ضغط الصورة وحفظها في قاعدة البيانات…';
+      const seq = ++chooseSeq;
       try {
         const imageData = await compressGalleryPhoto(file);
+        await saveQueue.catch(() => {});
         const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo-upload`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ imageData }),
@@ -476,8 +509,10 @@ function buildCard(c) {
           photoMsg.textContent = d.message || 'تعذّر حفظ الصورة، حاول مجدداً'; return;
         }
         addOption(d.url);
-        selectedPhoto = d.url; markSelected();
-        photoMsg.textContent = 'حُفظت صورة المعرض في قاعدة البيانات ✓ ولن تتغير إلا بإرادتك';
+        if (seq === chooseSeq) {
+          selectedPhoto = d.url; markSelected();
+          photoMsg.textContent = 'حُفظت صورة المعرض في قاعدة البيانات ✓ ولن تتغير إلا بإرادتك';
+        }
       } catch {
         photoMsg.textContent = 'تعذّرت قراءة الصورة من المعرض، جرّب صورة JPG أو PNG';
       } finally { galleryBtn.disabled = false; }
