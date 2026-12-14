@@ -72,7 +72,9 @@ function createApp({ store, gemini, wiki }) {
 
   app.get('/api/health', async (req, res) => {
     const characters = await approvedCharacters();
-    res.json({ ok: true, characters: characters.length, ai: !!(gemini && gemini.available) });
+    // مؤشر وضع القاعدة فقط، دون أي تفاصيل اتصال
+    const db = store.kind || (process.env.DATABASE_URL ? 'postgres' : 'local');
+    res.json({ ok: true, characters: characters.length, ai: !!(gemini && gemini.available), db });
   });
 
   app.post('/api/sessions', playLimit, async (req, res, next) => {

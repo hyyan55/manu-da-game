@@ -1,5 +1,5 @@
 'use strict';
-// طبقة بيانات موحدة: Postgres عند وجود DATABASE_URL (إنتاج Render+Supabase)،
+// طبقة بيانات موحدة: Postgres عند وجود DATABASE_URL (إنتاج Render+Neon)،
 // وملف JSON محلي عند غيابه (تطوير واختبار بلا خادم قاعدة بيانات).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +21,7 @@ function toCharacter(row) {
 
 class FileStore {
   constructor(file) {
+    this.kind = 'local';
     this.file = file || process.env.LOCAL_DB_FILE ||
       path.join(__dirname, '..', 'data', 'local-db.json');
     this.data = { characters: [], sessions: [] };
@@ -77,10 +78,11 @@ class FileStore {
 
 class PgStore {
   constructor(url) {
+    this.kind = 'postgres';
     const { Pool } = require('pg');
     this.pool = new Pool({
       connectionString: url,
-      ssl: /supabase|render/.test(url) ? { rejectUnauthorized: false } : undefined,
+      ssl: /neon|supabase|render/.test(url) ? { rejectUnauthorized: false } : undefined,
     });
   }
   async init(seed) {
