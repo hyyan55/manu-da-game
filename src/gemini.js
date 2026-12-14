@@ -65,10 +65,13 @@ class Gemini {
   async extractCharacter(name, wikiText, fields, traitKeys) {
     if (!this.available) return null;
     return this.generateJson(
-      `استخرج بيانات الشخصية السودانية «${name}» من النص التالي فقط، دون اختراع أي معلومة غير موجودة.\n` +
-      `النص: ${String(wikiText).slice(0, 4000)}\n` +
-      `المجال واحد من: ${fields.join(', ')}\nالصفات المسموحة فقط: ${traitKeys.join(', ')}\n` +
-      `أعد JSON فقط بالصيغة: {"field":"...","male":true,"alive":true,"era":"old|mid|new","region":"north|central|east|west|south|unknown","traits":["..."],"sig":"سؤال مميز واحد بنعم/لا عن حقيقة مشهورة أو null","isSudaneseFamous":true}`);
+      `استخرج أكبر قدر من المعلومات المنظمة عن الشخصية السودانية «${name}» من النص التالي فقط، دون اختراع أي معلومة غير موجودة فيه.\n` +
+      `النص: ${String(wikiText).slice(0, 6000)}\n` +
+      `المجال واحد من: ${fields.join(', ')}\nالصفات المسموحة فقط (اختر كل ما ينطبق فعلاً، حتى 28 صفة): ${traitKeys.join(', ')}\n` +
+      `أعد JSON فقط بالصيغة: {"field":"...","male":true,"alive":true,"era":"old|mid|new","region":"north|central|east|west|south|unknown","traits":["..."],` +
+      `"facts":{"nickname":"اللقب أو null","birthPlace":"مدينة الميلاد أو null","city":"المدينة المرتبطة بها أو null","famousWorks":["أعمال مشهورة مذكورة"],"affiliation":"فرقة/نادٍ/حزب/طريقة أو null","role":"آلة/مركز لعب/منصب أو null","awards":["جوائز مذكورة"],"distinctive":["سمات مميزة قصيرة"]},` +
+      `"sigs":["حتى 4 أسئلة مميزة بنعم/لا عن حقائق مشهورة مختلفة، كل سؤال لا يتجاوز 90 حرفاً ويستطيع لاعب عادي الإجابة عنه"],` +
+      `"sig":"أقوى سؤال مميز أو null","isSudaneseFamous":true}`);
   }
 }
 

@@ -45,3 +45,6 @@ CREATE INDEX IF NOT EXISTS idx_answers_session ON answers(session_id);
 
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_candidates JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_selected BOOLEAN NOT NULL DEFAULT FALSE;
+-- معلومات غنية: حقائق منظمة وعدة أسئلة مميزة لكل شخصية
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS facts JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS sigs JSONB NOT NULL DEFAULT '[]';

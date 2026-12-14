@@ -1,7 +1,7 @@
 'use strict';
 // محرك هجين: ترشيح احتمالي حتمي من الصفات. الذكاء الاصطناعي (في طبقة التطبيق)
 // يختار/يصيغ فقط من بين أسئلة مرشحة يولّدها هذا المحرك، ولا يخترع مرشحاً.
-const { QUESTIONS, QUESTION_BY_ID, valueOf } = require('./questions');
+const { QUESTIONS, QUESTION_BY_ID, valueOf, characterSigs, sigQuestionId } = require('./questions');
 
 const CONFIG = {
   maxQuestions: 30, minQuestions: 10, announceProbability: 0.88,
@@ -38,7 +38,7 @@ function matrixFor(characters) {
   let m = matrixCache.get(characters);
   if (m) return m;
   const qids = QUESTIONS.map((q) => q.id);
-  for (const c of characters) if (c.sig) qids.push('sig:' + c.slug);
+  for (const c of characters) characterSigs(c).forEach((_, i) => qids.push(sigQuestionId(c.slug, i)));
   const qIndex = new Map(qids.map((q, i) => [q, i]));
   const cols = qids.length;
   const values = new Int8Array(characters.length * cols); // -1 مجهول، 0 لا، 1 نعم
@@ -166,22 +166,27 @@ function nextStep(allCharacters, state) {
     answers.length >= 6 &&
     (top.probability >= CONFIG.confirmationTrigger ||
       // احتياطي أخير: لا نترك السؤال المميز للمتصدر حتى السؤال 30
-      (answers.length >= maxQuestions - 4 && top.probability >= 0.35 && top.character.sig &&
-        !asked.has('sig:' + top.character.slug))) &&
+      (answers.length >= maxQuestions - 4 && top.probability >= 0.35 &&
+        characterSigs(top.character).some((_, i) => !asked.has(sigQuestionId(top.character.slug, i))))) &&
     answers.length >= (state.cooldownUntil || 0) &&
     !(state.confirmationFor === top.character.slug && (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired);
   if (inConfirmation) {
     const rivals = scored.slice(1, 6);
     // سؤال المتصدر المميز أولاً؛ أسئلة المنافسين المميزة فقط إن سُئل سؤاله وكان المنافس قريباً فعلاً
-    const sigPool = asked.has('sig:' + top.character.slug)
-      ? scored.slice(1, 3).filter((s) => s.probability >= 0.15)
-      : [top];
-    const sigOptions = sigPool
-      .filter((s) => s.character.sig && !asked.has('sig:' + s.character.slug))
-      .map((s) => ({
-        q: { id: 'sig:' + s.character.slug, text: s.character.sig, stage: 'detail' },
-        score: 0.5 + s.probability, // السؤال المميز أقوى تأكيد
-      }));
+    // عدة أسئلة مميزة للمتصدر: إن أخطأ اللاعب/لم يعرف واحداً بقي غيره للتأكيد
+    const topSigsLeft = characterSigs(top.character)
+      .map((text, i) => ({ text, id: sigQuestionId(top.character.slug, i) }))
+      .filter((x) => !asked.has(x.id));
+    const sigPool = topSigsLeft.length ? [top]
+      : scored.slice(1, 3).filter((s) => s.probability >= 0.15);
+    const sigOptions = sigPool.flatMap((s) =>
+      characterSigs(s.character)
+        .map((text, i) => ({ text, id: sigQuestionId(s.character.slug, i) }))
+        .filter((x) => !asked.has(x.id))
+        .map((x) => ({
+          q: { id: x.id, text: x.text, stage: 'detail' },
+          score: 0.5 + s.probability, // السؤال المميز أقوى تأكيد
+        })));
     const options = [...sigOptions, ...QUESTIONS
       .filter((q) => !asked.has(q.id) && q.stage === 'detail')
       .map((q) => {
@@ -232,14 +237,16 @@ function nextStep(allCharacters, state) {
   }
   if (!ranked.length) {
     // نفدت الأسئلة العامة: اسأل المميز لأقرب المرشحين قبل الاستسلام
-    const sigLeft = scored.slice(0, 5)
-      .filter((s) => s.character.sig && !asked.has('sig:' + s.character.slug));
+    const sigLeft = scored.slice(0, 5).flatMap((s) =>
+      characterSigs(s.character)
+        .map((text, i) => ({ s, text, id: sigQuestionId(s.character.slug, i) }))
+        .filter((x) => !asked.has(x.id)));
     if (sigLeft.length && answers.length < maxQuestions) {
-      const s = sigLeft[0];
+      const first = sigLeft[0];
       return {
-        type: 'question', confirmation: true, confirmationFor: s.character.slug,
-        question: { id: 'sig:' + s.character.slug, text: s.character.sig, stage: 'detail' },
-        candidates: sigLeft.map((x) => ({ id: 'sig:' + x.character.slug, text: x.character.sig, stage: 'detail' })),
+        type: 'question', confirmation: true, confirmationFor: first.s.character.slug,
+        question: { id: first.id, text: first.text, stage: 'detail' },
+        candidates: sigLeft.slice(0, 5).map((x) => ({ id: x.id, text: x.text, stage: 'detail' })),
         scored,
       };
     }
@@ -264,8 +271,8 @@ function applyAnswer(characters, state, questionId, answer) {
   const answers = [...(state.answers || []), { questionId, answer }];
   let { confirmationFor, confirmationMatches, sigConfirmedFor, sigYesFor, confirmationAttempts, cooldownUntil } = state;
   if (questionId.startsWith('sig:') && (answer === 'yes' || answer === 'probably_yes')) {
-    sigConfirmedFor = questionId.slice(4);
-    if (answer === 'yes') sigYesFor = questionId.slice(4);
+    sigConfirmedFor = questionId.slice(4).split('#')[0];
+    if (answer === 'yes') sigYesFor = questionId.slice(4).split('#')[0];
   }
   if (state.pendingConfirmationFor) {
     const target = characters.find((c) => c.slug === state.pendingConfirmationFor);

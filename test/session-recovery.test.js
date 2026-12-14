@@ -44,7 +44,8 @@ function makeRequest(base, hooks = {}) {
 }
 
 const textToQuestion = new Map(QUESTIONS.map((q) => [q.text, q.id]));
-for (const c of characters) if (c.sig) textToQuestion.set(c.sig, 'sig:' + c.slug);
+for (const c of characters) (c.sigs || [c.sig]).filter(Boolean)
+  .forEach((q, i) => textToQuestion.set(q, i === 0 ? 'sig:' + c.slug : `sig:${c.slug}#${i}`));
 function honestAnswer(target, step) {
   const v = valueOf(target, textToQuestion.get(step.text));
   return v === null ? 'dont_know' : v ? 'yes' : 'no';

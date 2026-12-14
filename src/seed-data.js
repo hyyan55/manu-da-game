@@ -378,23 +378,142 @@ const SIG = {
 let photos = {};
 try { photos = require('./photos.json'); } catch { photos = {}; }
 
+// إغناء موثق من ويكيبيديا/ويكيداتا (scripts/enrich-seed.mjs): حقائق منظمة،
+// صفات معدّنة من نص الصفحة الموثقة، وأسئلة مميزة إضافية من حقائقها
+let enrichment = {};
+try { enrichment = require('./enrichment.json'); } catch { enrichment = {}; }
+const { TRAITS, deriveComboTraits } = require('./questions');
+
 function slugify(name) {
   return name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 }
 
-const characters = R.map(([name, field, male, alive, era, region, traits]) => ({
-  slug: slugify(name),
-  name,
-  field,
-  male: !!male,
-  alive: !!alive,
-  era,
-  region,
-  traits: traits.split(' ').filter(Boolean),
-  photoUrl: photos[name] || null,
-  sig: SIG[name] || null,
-  status: 'approved',
-  source: 'seed',
-}));
+// حقائق مشتقة موثقة من بيانات البذرة الحالية وسؤالها المميز (لمن لا صفحة موثقة له):
+// لقب/عمل مقتبس في السؤال المميز، انتماء ودور من صفاته المؤكدة
+function derivedFacts(name, field, traitsList) {
+  const facts = {};
+  const sig = SIG[name] || '';
+  const quoted = [...sig.matchAll(/«([^»]+)»/g)].map((m) => m[1]);
+  if (/لقب/.test(sig) && quoted[0]) facts.nickname = quoted[0];
+  else if (quoted.length) facts.famousWorks = quoted.slice(0, 3);
+  const AFF = { hilal: 'نادي الهلال', merrikh: 'نادي المريخ', umma_party: 'حزب الأمة',
+    ncp: 'المؤتمر الوطني', qadiriyya: 'الطريقة القادرية', khatmiyya: 'الطريقة الختمية',
+    burhaniyya: 'الطريقة البرهانية', ansar: 'طائفة الأنصار', rsf: 'قوات الدعم السريع',
+    army: 'الجيش السوداني', communist_leader: 'الحزب الشيوعي السوداني' };
+  const aff = traitsList.filter((t) => AFF[t]).map((t) => AFF[t]);
+  if (aff.length) facts.affiliation = [...new Set(aff)].join('، ');
+  const ROLE = { striker: 'مهاجم', midfielder: 'لاعب وسط', defender: 'مدافع',
+    goalkeeper: 'حارس مرمى', winger: 'جناح هجومي', fullback: 'ظهير',
+    centre_back: 'قلب دفاع', defensive_mid: 'لاعب ارتكاز', playmaker: 'صانع ألعاب',
+    centre_forward: 'رأس حربة', pm: 'رئيس حكومة', president: 'رئيس دولة',
+    minister: 'وزير', governor: 'والي', imam: 'إمام مسجد', preacher: 'داعية',
+    editor_in_chief: 'رئيس تحرير', club_president: 'رئيس نادي',
+    army_chief: 'قائد الجيش', foreign_minister: 'وزير خارجية',
+    defence_minister: 'وزير دفاع', novelist: 'روائي', poet: 'شاعر',
+    comedian: 'كوميدي', director: 'مخرج', historian: 'مؤرخ',
+    businessman: 'رجل/سيدة أعمال', doctor: 'طبيب', professor: 'أستاذ جامعي' };
+  const roles = traitsList.filter((t) => ROLE[t]).map((t) => ROLE[t]);
+  if (roles.length) facts.role = [...new Set(roles)].slice(0, 3).join('، ');
+  return facts;
+}
+
+const characters = R.map(([name, field, male, alive, era, region, traits]) => {
+  const rich = enrichment[name] || {};
+  // صفات معدّنة من نص الصفحة: الآمنة فقط حيث الذكر يعني الصفة فعلاً.
+  // صفات المناصب والأندية والأحزاب لا تُعدّن (ذكرها في المقال لا يعني تولّيها:
+  // البرهان ذُكر مع الدعم السريع فلا يصير منها) — تلك من البذرة المنقحة أصلاً.
+  const SAFE_MINED = new Set(['award_winner', 'university_graduate', 'former_teacher',
+    'lived_exile', 'sibling_famous', 'born_khartoum', 'born_omdurman', 'born_wad_madani',
+    'born_kassala', 'born_port_sudan', 'born_atbara', 'born_shendi', 'born_elobeid',
+    'born_nyala', 'born_dongola', 'born_abroad', 'died_young', 'long_lived',
+    'born_before_1930', 'nickname', 'social', 'heritage', 'hakiba', 'daluka', 'tambour',
+    'oud', 'orchestra', 'album', 'love_songs', 'aghani_program', 'wedding_singer',
+    'madih_singer', 'diwan', 'short_stories', 'literary_prize', 'translated', 'dialect',
+    'theatre', 'radio_drama', 'tv_series', 'comedian', 'director', 'presenter',
+    'editor_in_chief', 'columnist', 'correspondent', 'sufi', 'qadiriyya', 'khatmiyya',
+    'burhaniyya', 'tomb_shrine', 'friday_preacher', 'ansar_sunna', 'olympic', 'medal',
+    'world_champion', 'world_championship', 'african_games_gold', 'national_record',
+    'race800', 'race400', 'high_jump', 'athletics', 'company_founder', 'industry',
+    'human_rights', 'women', 'education', 'historian', 'professor', 'doctor',
+    'journalist', 'poet', 'novelist', 'composer', 'lyricist', 'english', 'pioneer',
+    'activist', 'union', 'diaspora', 'radio', 'tv', 'writer', 'scholar', 'preacher',
+    'salafi', 'imam', 'sheikh', 'madah', 'playwright', 'media_founder', 'sports_media',
+    'youtube_comedy', 'serious_drama', 'fixed_character', 'folk_region', 'fusha_songs',
+    'fusha_poetry', 'political_poetry', 'sufi_poetry', 'arab_publishing', 'modern',
+    'national', 'revolutionary', 'businessman', 'economist', 'diplomat']);
+  const mined = (rich.minedTraits || []).filter((t) => SAFE_MINED.has(t) && TRAITS[t] &&
+    (!TRAITS[t][1] || TRAITS[t][1].includes(field)));
+  const sig = SIG[name] || null;
+  const baseTraits = [...new Set([...traits.split(' ').filter(Boolean), ...mined])];
+  const allTraits = [...new Set([...baseTraits,
+    ...deriveComboTraits({ field, traits: baseTraits })])];
+  const sigs = [...new Set([sig, ...(rich.sigs || [])].filter(Boolean))].slice(0, 4);
+  const facts = { ...derivedFacts(name, field, allTraits), ...(rich.facts || {}) };
+  return {
+    slug: slugify(name),
+    name,
+    field,
+    male: !!male,
+    alive: !!alive,
+    era,
+    region,
+    traits: allTraits,
+    photoUrl: photos[name] || null,
+    sig,
+    sigs,
+    facts,
+    status: 'approved',
+    source: 'seed',
+  };
+});
+
+// أسئلة مميزة مركبة مشتقة من حقائق مؤكدة (مجال+صفة+عصر/منطقة)،
+// لا تُولّد إلا إن كانت التركيبة فريدة بين شخصيات البذرة فتميّز صاحبها فعلاً
+const FIELD_NOUN = { singer: ['مغنٍ', 'مغنية'], football: ['لاعب كرة قدم', 'لاعبة كرة قدم'],
+  writer: ['كاتب', 'كاتبة'], politics: ['سياسي', 'سياسية'], acting: ['ممثل', 'ممثلة'],
+  media: ['إعلامي', 'إعلامية'], religion: ['شيخ ديني', 'عالمة دين'],
+  society: ['شخصية عامة', 'شخصية عامة'], sport: ['رياضي ألعاب قوى', 'رياضية ألعاب قوى'] };
+const TRAIT_ADJ = { heritage: 'تراثي', modern: 'حديث الأسلوب', comedian: 'كوميدي',
+  novelist: 'روائي', poet: 'شاعر', sufi: 'صوفي', journalist: 'صحفي',
+  striker: 'مهاجم', midfielder: 'لاعب وسط', defender: 'مدافع', goalkeeper: 'حارس مرمى',
+  president: 'تولى رئاسة الدولة', pm: 'تولى رئاسة الحكومة', minister: 'تولى وزارة',
+  military: 'عسكري', rebel: 'قائد حركة مسلحة', islamist: 'إسلامي', leftist: 'يساري',
+  professor: 'أستاذ جامعي', doctor: 'طبيب', businessman: 'رجل أعمال',
+  editor_in_chief: 'رئيس تحرير', presenter: 'مقدم برامج', director: 'مخرج',
+  preacher: 'داعية', scholar: 'عالم دين', activist: 'ناشط', historian: 'مؤرخ',
+  diplomat: 'دبلوماسي', olympic: 'أولمبي', hakiba: 'من جيل الحقيبة',
+  wedding_singer: 'مغني أعراس', social: 'مشهور بالسوشيال ميديا',
+  diaspora: 'عاش في المهجر', prison: 'سُجن بسبب مواقفه' };
+const ERA_PHRASE = { old: 'قبل سنة 1970', mid: 'بين 1970 و1999', new: 'بعد سنة 2000' };
+const REGION_PHRASE = { north: 'من شمال السودان', central: 'من وسط السودان والعاصمة',
+  east: 'من شرق السودان', west: 'من غرب السودان', south: 'من جنوب السودان والنيل الأزرق' };
+{
+  const tupleCount = new Map();
+  const tuplesOf = (c) => Object.keys(TRAIT_ADJ).filter((t) => c.traits.includes(t))
+    .map((t) => [t, [c.field, c.male, c.alive, c.era, c.region, t].join('|')]);
+  for (const c of characters) for (const [, key] of tuplesOf(c))
+    tupleCount.set(key, (tupleCount.get(key) || 0) + 1);
+  for (const c of characters) {
+    const noun = FIELD_NOUN[c.field][c.male ? 0 : 1];
+    for (const [trait, key] of tuplesOf(c)) {
+      if (c.sigs.length >= 4) break;
+      if (tupleCount.get(key) !== 1) continue; // تركيبة غير فريدة لا تميّز
+      let adj = TRAIT_ADJ[trait];
+      if (!c.male) { // تأنيث الصفة
+        const FEM = { 'تراثي': 'تراثية', 'حديث الأسلوب': 'حديثة الأسلوب', 'كوميدي': 'كوميدية',
+          'روائي': 'روائية', 'شاعر': 'شاعرة', 'صوفي': 'صوفية', 'صحفي': 'صحفية',
+          'إسلامي': 'إسلامية', 'يساري': 'يسارية', 'أستاذ جامعي': 'أستاذة جامعية',
+          'طبيب': 'طبيبة', 'رجل أعمال': 'سيدة أعمال', 'رئيس تحرير': 'رئيسة تحرير',
+          'مقدم برامج': 'مقدمة برامج', 'مخرج': 'مخرجة', 'عالم دين': 'عالمة دين',
+          'ناشط': 'ناشطة', 'مؤرخ': 'مؤرخة', 'دبلوماسي': 'دبلوماسية', 'أولمبي': 'أولمبية',
+          'مغني أعراس': 'مغنية أعراس', 'مشهور بالسوشيال ميديا': 'مشهورة بالسوشيال ميديا' };
+        adj = FEM[adj] || adj;
+      }
+      const regionPart = REGION_PHRASE[c.region] ? ' ' + REGION_PHRASE[c.region] : '';
+      const q = `هل الشخصية ${noun} ${adj}${regionPart} اشتهرت ${ERA_PHRASE[c.era]}؟`;
+      if (q.length <= 95 && !c.sigs.includes(q)) c.sigs.push(q);
+    }
+  }
+}
 
 module.exports = { characters, slugify };

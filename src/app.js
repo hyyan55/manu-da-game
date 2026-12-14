@@ -313,7 +313,7 @@ function createApp({ store, gemini, wiki }) {
         }
       }
       if (edit && typeof edit === 'object') {
-        for (const k of ['field', 'male', 'alive', 'era', 'region', 'traits', 'sig', 'photoUrl', 'name']) {
+        for (const k of ['field', 'male', 'alive', 'era', 'region', 'traits', 'sig', 'sigs', 'facts', 'photoUrl', 'name']) {
           if (edit[k] !== undefined) patch[k] = edit[k];
         }
       }

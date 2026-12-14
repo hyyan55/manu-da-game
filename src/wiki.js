@@ -21,6 +21,10 @@ const KNOWN_SUDANESE = {
       'https://www.thenationalnews.com/arts-culture/music-stage/2025/11/30/rapper-soulja-on-why-sudans-rhythms-could-shape-the-next-global-club-sound/',
     ],
     titleScore: 1,
+    facts: { nickname: 'سولجا', city: 'الخرطوم', genre: ['راب'],
+      distinctive: ['يغني باللهجة السودانية', 'يمزج الإيقاعات السودانية بالراب الحديث', 'اشتهر عبر السوشيال ميديا'] },
+    sigs: ['هل يمزج راب الشخصية الإيقاعات السودانية بالراب الحديث؟',
+      'هل بدأت الشخصية رحلتها مع الراب في الخرطوم؟'],
   },
 };
 
@@ -75,13 +79,13 @@ class Wiki {
   async fetchPage(base, title, score) {
     const p = await this.api(base, {
       action: 'query', titles: title, prop: 'extracts|pageimages|categories|pageprops',
-      exintro: '1', explaintext: '1', pithumbsize: '500', cllimit: '50', ppprop: 'wikibase_item',
+      explaintext: '1', pithumbsize: '500', cllimit: '50', ppprop: 'wikibase_item',
     });
     const page = Object.values(p.query?.pages || {})[0];
     if (!page || page.missing) return null;
     return {
       title: page.title,
-      extract: page.extract || '',
+      extract: (page.extract || '').slice(0, 9000),
       photoUrl: page.thumbnail?.source || null,
       categories: (page.categories || []).map((c) => c.title),
       qid: page.pageprops?.wikibase_item || null,
@@ -90,9 +94,9 @@ class Wiki {
     };
   }
 
-  // جنسية ويكيداتا (P27) وصورة (P18) في طلب واحد
+  // جنسية ويكيداتا (P27) وصورة (P18) وحقائق منظمة غنية في طلبات مجمعة
   async wikidataClaims(qid) {
-    if (!qid) return { citizenship: null, photoUrl: null };
+    if (!qid) return { citizenship: null, photoUrl: null, facts: {} };
     try {
       const data = await this.api(this.wikidataBase, {
         action: 'wbgetentities', ids: qid, props: 'claims',
@@ -101,12 +105,47 @@ class Wiki {
       const citizenship = (claims.P27 || [])
         .map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
       const file = claims.P18?.[0]?.mainsnak?.datavalue?.value;
+      const FACT_PROPS = { birthPlace: 'P19', occupation: 'P106', notableWorks: 'P800',
+        awards: 'P166', teams: 'P54', party: 'P102', positions: 'P39',
+        educatedAt: 'P69', instrument: 'P1303', genre: 'P136', employer: 'P108',
+        memberOf: 'P463', fieldOfWork: 'P101', residence: 'P551' };
+      const ids = (prop) => (claims[prop] || [])
+        .map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean).slice(0, 6);
+      const factQids = {}; const refs = [];
+      for (const [key, prop] of Object.entries(FACT_PROPS)) {
+        factQids[key] = ids(prop); refs.push(...factQids[key]);
+      }
+      const labels = {};
+      const uniq = [...new Set(refs)];
+      for (let i = 0; i < uniq.length; i += 40) {
+        try {
+          const d = await this.api(this.wikidataBase, {
+            action: 'wbgetentities', ids: uniq.slice(i, i + 40).join('|'),
+            props: 'labels', languages: 'ar|en',
+          });
+          for (const [id, ent] of Object.entries(d.entities || {}))
+            labels[id] = ent.labels?.ar?.value || ent.labels?.en?.value || null;
+        } catch { /* حقائق ناقصة خير من فشل البحث كله */ }
+      }
+      const facts = {};
+      for (const [key, qids] of Object.entries(factQids)) {
+        const vals = [...new Set(qids.map((q) => labels[q]).filter(Boolean))].slice(0, 5);
+        if (vals.length) facts[key] = key === 'birthPlace' ? vals[0] : vals;
+      }
+      const year = (prop) => {
+        const v = claims[prop]?.[0]?.mainsnak?.datavalue?.value?.time;
+        const m = v && String(v).match(/([+-]\d{4})/);
+        return m ? Math.abs(parseInt(m[1], 10)) : null;
+      };
+      if (year('P569')) facts.birthYear = year('P569');
+      if (year('P570')) facts.deathYear = year('P570');
       return {
         citizenship: citizenship.length ? citizenship : null,
         photoUrl: file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' +
           encodeURIComponent(file) + '?width=500' : null,
+        facts,
       };
-    } catch { return { citizenship: null, photoUrl: null }; }
+    } catch { return { citizenship: null, photoUrl: null, facts: {} }; }
   }
 
   // مصادر شغالة فقط وصورة حقيقية: تنظيف الروابط الميتة/المكررة،
@@ -153,7 +192,8 @@ class Wiki {
       let page = null;
       try { page = await this.fetchPage(cand.base, cand.title, cand.score); } catch { continue; }
       if (!page) continue;
-      const { citizenship, photoUrl } = await this.wikidataClaims(page.qid);
+      const { citizenship, photoUrl, facts } = await this.wikidataClaims(page.qid);
+      page.facts = facts || {};
       const evidence = sudaneseEvidence(page, citizenship);
       if (!evidence) continue; // أجنبي أو غير موثق السودانية: يُرفض مهما تشابه الاسم
       if (!page.photoUrl) page.photoUrl = photoUrl;

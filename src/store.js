@@ -12,6 +12,7 @@ function toCharacter(row) {
     slug: row.slug, name: row.name, field: row.field,
     male: !!row.male, alive: !!row.alive, era: row.era, region: row.region,
     traits: row.traits || [], sig: row.sig || null,
+    sigs: row.sigs || [], facts: row.facts || {},
     photoUrl: row.photo_url ?? row.photoUrl ?? null,
     photoCandidates: row.photo_candidates ?? row.photoCandidates ?? [],
     photoSelected: !!(row.photo_selected ?? row.photoSelected),
@@ -35,7 +36,17 @@ class FileStore {
     for (const c of seed) {
       const i = this.data.characters.findIndex((x) => x.slug === c.slug);
       const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
-      if (i >= 0) { if (this.data.characters[i].source === 'seed') this.data.characters[i] = { ...this.data.characters[i], ...row }; }
+      if (i >= 0) {
+        const cur = this.data.characters[i];
+        if (cur.source === 'seed') {
+          // دمج آمن: تحديث البذرة لا يمسح اختيار صورة المشرف أبداً
+          this.data.characters[i] = { ...cur, ...row,
+            photoUrl: cur.photoSelected ? cur.photoUrl : row.photoUrl,
+            photo_url: cur.photoSelected ? (cur.photo_url ?? cur.photoUrl) : row.photo_url,
+            photoCandidates: cur.photoCandidates, photoSelected: cur.photoSelected,
+            status: cur.status };
+        }
+      }
       else this.data.characters.push(row);
     }
     this.save();
@@ -92,14 +103,19 @@ class PgStore {
     await this.pool.query(schema);
     for (const c of seed) {
       await this.pool.query(
-        `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,status,source)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'approved','seed')
+        `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,status,source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'approved','seed')
          ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, field=EXCLUDED.field, male=EXCLUDED.male,
            alive=EXCLUDED.alive, era=EXCLUDED.era, region=EXCLUDED.region, traits=EXCLUDED.traits,
-           sig=EXCLUDED.sig, photo_url=EXCLUDED.photo_url, updated_at=now()
+           sig=EXCLUDED.sig, sigs=EXCLUDED.sigs, facts=EXCLUDED.facts,
+           -- دمج آمن: اختيار صورة المشرف لا يمسحه تحديث البذرة أبداً،
+           -- والشخصيات المتعلمة المعتمدة لا تُمس أصلاً (شرط source='seed')
+           photo_url=CASE WHEN characters.photo_selected THEN characters.photo_url ELSE EXCLUDED.photo_url END,
+           updated_at=now()
          WHERE characters.source='seed'`,
         [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
-         JSON.stringify(c.traits), c.sig, c.photoUrl]);
+         JSON.stringify(c.traits), c.sig, JSON.stringify(c.sigs || []),
+         JSON.stringify(c.facts || {}), c.photoUrl]);
     }
   }
   async listCharacters(status) {
@@ -113,10 +129,11 @@ class PgStore {
   }
   async insertCharacter(c) {
     const { rows } = await this.pool.query(
-      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,photo_candidates,status,source,sources,confidence,summary)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,photo_candidates,status,source,sources,confidence,summary)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
       [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
-       JSON.stringify(c.traits || []), c.sig || null, c.photoUrl || null,
+       JSON.stringify(c.traits || []), c.sig || null, JSON.stringify(c.sigs || []),
+       JSON.stringify(c.facts || {}), c.photoUrl || null,
        JSON.stringify(c.photoCandidates || []), c.status || 'pending', c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null]);
     return toCharacter(rows[0]);
   }
@@ -124,11 +141,12 @@ class PgStore {
     const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
       region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name',
       sources: 'sources', summary: 'summary', confidence: 'confidence',
-      photoCandidates: 'photo_candidates', photoSelected: 'photo_selected' };
+      photoCandidates: 'photo_candidates', photoSelected: 'photo_selected',
+      sigs: 'sigs', facts: 'facts' };
     const sets = [], vals = [];
     for (const [k, col] of Object.entries(allowed)) {
       if (patch[k] !== undefined) {
-        vals.push(['traits', 'sources', 'photoCandidates'].includes(k) ? JSON.stringify(patch[k]) : patch[k]);
+        vals.push(['traits', 'sources', 'photoCandidates', 'sigs', 'facts'].includes(k) ? JSON.stringify(patch[k]) : patch[k]);
         sets.push(`${col}=$${vals.length}`);
       }
     }

@@ -166,6 +166,43 @@ const TRAITS = {
   race800: ['هل تخصصت الشخصية في سباق 800 متر؟', ['sport']],
   race400: ['هل تخصصت الشخصية في سباق 400 متر؟', ['sport']],
   abroad_now: ['هل تقيم الشخصية حالياً خارج السودان؟', null],
+  // صفات غنية مضافة من حقائق موثقة (ويكيبيديا/ويكيداتا) أو اشتقاق موثق منها
+  award_winner: ['هل نالت الشخصية جائزة أو وساماً معروفاً؟', null],
+  university_graduate: ['هل درست الشخصية في الجامعة؟', null],
+  former_teacher: ['هل عملت الشخصية مدرساً/مدرسة في فترة من حياتها؟', null],
+  lived_exile: ['هل عاشت الشخصية فترة في المنفى؟', null],
+  sibling_famous: ['هل للشخصية أخ أو أخت مشهورة أيضاً؟', null],
+  born_khartoum: ['هل وُلدت الشخصية في الخرطوم؟', null],
+  born_omdurman: ['هل وُلدت الشخصية في أم درمان؟', null],
+  born_wad_madani: ['هل وُلدت الشخصية في ود مدني؟', null],
+  born_kassala: ['هل وُلدت الشخصية في كسلا؟', null],
+  born_port_sudan: ['هل وُلدت الشخصية في بورتسودان؟', null],
+  born_atbara: ['هل وُلدت الشخصية في عطبرة؟', null],
+  born_shendi: ['هل وُلدت الشخصية في شندي؟', null],
+  born_elobeid: ['هل وُلدت الشخصية في الأبيض؟', null],
+  born_nyala: ['هل وُلدت الشخصية في نيالا؟', null],
+  born_dongola: ['هل وُلدت الشخصية في دنقلا؟', null],
+  born_abroad: ['هل وُلدت الشخصية خارج السودان؟', null],
+  died_young: ['هل توفيت الشخصية قبل بلوغ الخمسين؟', null],
+  long_lived: ['هل عاشت الشخصية عمراً طويلاً تجاوز 85 عاماً؟', null],
+  born_before_1930: ['هل وُلدت الشخصية قبل سنة 1930؟', null],
+  // صفات مركبة مشتقة منطقياً من صفات مؤكدة، تميّز المتشابهين بسؤال واحد
+  modern_wedding: ['هل الشخصية مغنٍ/مغنية أعراس بأسلوب حديث؟', ['singer']],
+  heritage_wedding: ['هل الشخصية مغنٍ/مغنية تراثية في الأعراس والمناسبات؟', ['singer']],
+  radio_golden: ['هل الشخصية من جيل إذاعة أم درمان الذهبي؟', ['singer', 'media', 'acting']],
+  oud_composer: ['هل الشخصية مغنٍ/مغنية تعزف العود وتلحّن؟', ['singer']],
+  club_captain_title: ['هل قادت الشخصية ناديها كابتناً إلى لقب الدوري؟', ['football']],
+  afcon_national: ['هل مثّلت الشخصية المنتخب في أمم أفريقيا؟', ['football']],
+  both_rivals_star: ['هل لعبت الشخصية للهلال والمريخ ومثّلت المنتخب؟', ['football']],
+  diaspora_writer: ['هل الشخصية كاتب/كاتبة سودانية في المهجر؟', ['writer']],
+  prison_poet: ['هل سُجنت الشخصية بسبب شعرها أو مواقفها؟', ['writer', 'singer']],
+  islamist_minister: ['هل الشخصية وزير من التيار الإسلامي؟', ['politics']],
+  military_ruler: ['هل حكمت الشخصية السودان من موقع عسكري؟', ['politics']],
+  sufi_tomb: ['هل الشخصية شيخ صوفي له قبة أو ضريح يُزار؟', ['religion']],
+  media_founder_editor: ['هل أسست الشخصية وسيلة إعلامية وترأست تحريرها؟', ['media']],
+  comedy_social: ['هل الشخصية كوميدية اشتهرت عبر السوشيال ميديا؟', ['acting']],
+  olympic_athlete: ['هل الشخصية عدّاء/عدّاءة أولمبية في ألعاب القوى؟', ['sport']],
+  women_pioneer: ['هل الشخصية رائدة سودانية في مجالها ودافعت عن قضايا المرأة؟', null],
 };
 
 const QUESTIONS = [
@@ -188,7 +225,7 @@ const QUESTION_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 
 // قيمة السؤال عند شخصية: true / false / null (لا ينطبق أو غير معروف)
 function valueOf(character, qid) {
-  if (qid.startsWith('sig:')) return character.slug === qid.slice(4);
+  if (qid.startsWith('sig:')) return character.slug === qid.slice(4).split('#')[0];
   if (qid === 'alive') return !!character.alive;
   if (qid === 'male') return !!character.male;
   if (qid.startsWith('field_')) return character.field === qid.slice(6);
@@ -208,4 +245,49 @@ function valueOf(character, qid) {
   return null;
 }
 
-module.exports = { FIELDS, TRAITS, QUESTIONS, QUESTION_BY_ID, valueOf };
+// أسئلة الشخصية المميزة: عدة أسئلة لا واحد (الأول sig، والباقي sigs)
+function characterSigs(character) {
+  const list = [];
+  if (character.sig) list.push(character.sig);
+  for (const q of character.sigs || []) if (q && !list.includes(q)) list.push(q);
+  return list;
+}
+// معرف سؤال مميز: الأول sig:slug توافقاً مع الجلسات القديمة، والباقي sig:slug#i
+function sigQuestionId(slug, index) { return index === 0 ? 'sig:' + slug : `sig:${slug}#${index}`; }
+
+// اشتقاق الصفات المركبة من صفات مؤكدة فقط (اقتران منطقي موثق)
+const COMBO_RULES = {
+  modern_wedding: ['modern', 'wedding_singer'],
+  heritage_wedding: ['heritage', 'wedding_singer'],
+  radio_golden: ['radio_songs'],
+  oud_composer: ['oud', 'composer'],
+  club_captain_title: ['captain', 'league_title'],
+  afcon_national: ['national_team', 'afcon'],
+  both_rivals_star: ['both_clubs', 'national_team'],
+  diaspora_writer: ['diaspora'],
+  prison_poet: ['prison'],
+  islamist_minister: ['islamist', 'minister'],
+  military_ruler: ['military'],
+  sufi_tomb: ['sufi', 'tomb_shrine'],
+  media_founder_editor: ['media_founder', 'editor_in_chief'],
+  comedy_social: ['comedian', 'social'],
+  olympic_athlete: ['athletics', 'olympic'],
+  women_pioneer: ['pioneer', 'women'],
+};
+function deriveComboTraits(character) {
+  const traits = new Set(character.traits || []);
+  const out = [];
+  for (const [combo, needs] of Object.entries(COMBO_RULES)) {
+    const def = TRAITS[combo];
+    if (def[1] && !def[1].includes(character.field)) continue;
+    // قواعد خاصة بمجال واحد تحتاج صفة المجال نفسها مؤكدة بالحقل
+    if (combo === 'radio_golden' && character.field !== 'singer' && !traits.has('radio')) continue;
+    if (combo === 'diaspora_writer' && character.field !== 'writer') continue;
+    if (combo === 'prison_poet' && !['writer', 'singer'].includes(character.field)) continue;
+    if (combo === 'military_ruler' && !(traits.has('president') || traits.has('pm'))) continue;
+    if (needs.every((t) => traits.has(t))) out.push(combo);
+  }
+  return out;
+}
+
+module.exports = { FIELDS, TRAITS, QUESTIONS, QUESTION_BY_ID, valueOf, characterSigs, sigQuestionId, deriveComboTraits };
