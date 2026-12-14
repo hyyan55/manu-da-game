@@ -59,7 +59,7 @@ android {
 dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
     // Start.io SDK الرسمي من Maven Central (بانر + بيني) — يتطلب minSdk 23
-    implementation "com.startapp:inapp-sdk:5.5.2"
+    implementation "com.startapp:inapp-sdk:5.3.1"
     implementation "androidx.appcompat:appcompat:1.7.1"
     implementation "com.google.android.material:material:1.13.0"
     implementation "androidx.recyclerview:recyclerview:1.4.0"
