@@ -2,3 +2,8 @@ node_modules/
 .env
 data/
 *.log
+
+android/build/
+android/app/build/
+*.apk
+*.keystore

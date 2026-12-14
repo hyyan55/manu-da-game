@@ -1,0 +1,46 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.hayyan.manuda"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.hayyan.manuda"
+        // حد أدنى منخفض ليتثبت على أوسع إصدارات أندرويد (5.0 فأحدث)
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv("MANUDA_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("MANUDA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("MANUDA_KEY_ALIAS") ?: "manuda"
+                keyPassword System.getenv("MANUDA_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"),
+                    rootProject.file("proguard-rules.pro")
+            if (System.getenv("MANUDA_KEYSTORE")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
