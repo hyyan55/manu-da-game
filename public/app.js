@@ -11,9 +11,26 @@ const SPEECH = {
   sad: 'غلبتني… علّمني كانت منو',
   sorry: 'طيب، خليني أكمّل…',
 };
+const MOOD_FACE = { welcome: 'welcome', thinking: 'thinking', sorry: 'thinking', happy: 'happy', unsure: 'puzzled', sad: 'puzzled' };
+let faceTimer = null;
+// تحميل وفك ترميز التعابير الأربعة مسبقاً حتى لا تختفي الصورة لحظة التبديل
+document.querySelectorAll('.face').forEach((img) => { if (img.decode) img.decode().catch(() => {}); });
 function setMood(mood) {
   document.body.dataset.mood = mood;
   $('speech').textContent = SPEECH[mood] || '';
+  const next = document.querySelector('.face.f-' + (MOOD_FACE[mood] || 'welcome'));
+  const current = document.querySelector('.face.on');
+  if (!next || next === current) return;
+  // تلاشٍ متداخل: القديمة تبقى ظاهرة تماماً تحت الجديدة حتى تكتمل عتامتها، فلا فراغ ولا وميض
+  document.querySelectorAll('.face.under').forEach((f) => f.classList.remove('under'));
+  if (current) { current.classList.remove('on'); current.classList.add('under'); }
+  next.classList.remove('under');
+  void next.offsetWidth; // تثبيت الحالة قبل بدء التلاشي
+  next.classList.add('on');
+  clearTimeout(faceTimer);
+  faceTimer = setTimeout(() => {
+    document.querySelectorAll('.face.under').forEach((f) => f.classList.remove('under'));
+  }, 520);
 }
 function show(name) {
   document.body.dataset.screen = name;
@@ -50,7 +67,11 @@ function render(step) {
   if (step.type === 'question') {
     $('qnum').textContent = step.questionNumber;
     $('progress-fill').style.width = Math.min(100, Math.max(3, step.questionNumber / 30 * 100)) + '%';
-    $('question').textContent = step.text;
+    const qEl = $('question');
+    qEl.textContent = step.text;
+    // خط السؤال يتناسب مع طوله حتى لا يتجاوز ثلاثة أسطر في صندوق واسع
+    const qLen = step.text.length;
+    qEl.className = 'question ' + (qLen <= 30 ? 'q-short' : qLen <= 48 ? 'q-mid' : qLen <= 64 ? 'q-long' : 'q-xlong');
     if (!['unsure', 'sorry'].includes(document.body.dataset.mood)) setMood('thinking');
     show('question');
   } else if (step.type === 'announce') {

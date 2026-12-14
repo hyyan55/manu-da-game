@@ -160,7 +160,7 @@ function createApp({ store, gemini, wiki }) {
         already_known: result.character
           ? `الشخصية دي موجودة عندي أصلاً: ${result.character.name}`
           : 'الشخصية دي موجودة عندي أصلاً',
-        not_found: 'ما لقيت معلومات موثقة عن الاسم ده',
+        not_found: 'ما لقيت شخصية سودانية موثقة بالاسم ده، واللعبة للسودانيين فقط',
         pending_review: 'شكراً! حأتعلم الشخصية دي وأضيفها بعد المراجعة',
       };
       res.json({ status: result.status, message: messages[result.status] });

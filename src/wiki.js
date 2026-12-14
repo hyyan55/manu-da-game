@@ -2,6 +2,36 @@
 // بحث ويكيبيديا العربية ثم الإنجليزية + ويكيداتا للصورة عند غيابها.
 const { normalizeName } = require('./normalize');
 
+// ألقاب سودانية موثقة بمصادر عربية لا صفحة ويكيبيديا لها بعد — تُفضَّل على أي مطابقة أجنبية بنفس اللقب
+const KNOWN_SUDANESE = {
+  [normalizeName('سولجا')]: {
+    title: 'أسامة أشرف «سولجا»',
+    extract: 'سولجا واسمه الحقيقي أسامة أشرف هو رابر سوداني، بدأ رحلته مع الراب في الخرطوم، ويغني باللهجة السودانية ويمزج الإيقاعات السودانية بالراب الحديث، واشتهر عبر السوشيال ميديا.',
+    photoUrl: null,
+    categories: ['تصنيف:مغنو راب سودانيون'],
+    qid: null,
+    url: 'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A7%D9%84%D9%89-%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
+    sources: [
+      'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A7%D9%84%D9%89-%D8%A7%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
+      'https://www.billboardarabia.com/%D9%85%D9%88%D8%B3%D9%8A%D9%82%D9%89/%D9%87%D9%8A%D8%A8-%D9%87%D9%88%D8%A8-%D8%B9%D8%B1%D8%A8%D9%8A/%D8%A3%D8%B5%D9%88%D8%A7%D8%AA-%D9%81%D8%B1%D9%8A%D8%B4-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8%D8%B1-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B1%D8%AD%D9%84%D8%AA%D9%87-%D8%A5%D9%84%D9%89-%D8%AC%D8%B0%D9%88%D8%B1%D9%87-307',
+    ],
+    titleScore: 1,
+  },
+};
+
+// دليل سودانية صريح: جنسية/وصف/ميلاد/تصنيف — مجرد ذكر «السودان» عابراً لا يكفي
+function sudaneseEvidence(page, citizenship) {
+  if (Array.isArray(citizenship) && citizenship.length) {
+    return citizenship.includes('Q1049') ? 'citizenship' : null; // جنسية موثقة غير سودانية = رفض
+  }
+  const head = String(page.extract || '').slice(0, 700);
+  const cats = (page.categories || []).join(' ');
+  if (/سوداني(ة|ون|ين)?(?![\p{L}])|من السودان|أصل(ه|ها) من السودان|ولد(ت)? في (الخرطوم|أم درمان|بحري|السودان)|مواليد (الخرطوم|أم درمان|السودان)/u.test(head)) return 'text';
+  if (/\bSudanese\b|born in [^.]{0,40}\bSudan\b|from Sudan/i.test(head)) return 'text';
+  if (/سودان|الخرطوم|أم درمان|Sudanese|Khartoum|Omdurman/i.test(cats)) return 'category';
+  return null;
+}
+
 class Wiki {
   constructor(env = process.env, fetchFn = fetch) {
     this.arBase = env.WIKI_AR_BASE || 'https://ar.wikipedia.org';
@@ -30,14 +60,14 @@ class Wiki {
     return nt.filter((w) => tt.has(w)).length / nt.length;
   }
 
-  async searchLang(base, name) {
-    const s = await this.api(base, { action: 'query', list: 'search', srsearch: name, srlimit: '5' });
-    const hits = (s.query?.search || [])
+  async searchTitles(base, query, name) {
+    const s = await this.api(base, { action: 'query', list: 'search', srsearch: query, srlimit: '5' });
+    return (s.query?.search || [])
       .map((h) => ({ title: h.title, score: this.titleScore(name, h.title) }))
-      .filter((h) => h.score >= 0.6)
-      .sort((a, b) => b.score - a.score);
-    if (!hits.length) return null;
-    const title = hits[0].title;
+      .filter((h) => h.score >= 0.6);
+  }
+
+  async fetchPage(base, title, score) {
     const p = await this.api(base, {
       action: 'query', titles: title, prop: 'extracts|pageimages|categories|pageprops',
       exintro: '1', explaintext: '1', pithumbsize: '500', cllimit: '50', ppprop: 'wikibase_item',
@@ -51,38 +81,67 @@ class Wiki {
       categories: (page.categories || []).map((c) => c.title),
       qid: page.pageprops?.wikibase_item || null,
       url: `${base}/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
-      titleScore: hits[0].score,
+      titleScore: score,
     };
   }
 
-  async wikidataPhoto(qid) {
-    if (!qid) return null;
+  // جنسية ويكيداتا (P27) وصورة (P18) في طلب واحد
+  async wikidataClaims(qid) {
+    if (!qid) return { citizenship: null, photoUrl: null };
     try {
       const data = await this.api(this.wikidataBase, {
         action: 'wbgetentities', ids: qid, props: 'claims',
       });
-      const file = data.entities?.[qid]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
-      if (!file) return null;
-      return 'https://commons.wikimedia.org/wiki/Special:FilePath/' +
-        encodeURIComponent(file) + '?width=500';
-    } catch { return null; }
+      const claims = data.entities?.[qid]?.claims || {};
+      const citizenship = (claims.P27 || [])
+        .map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
+      const file = claims.P18?.[0]?.mainsnak?.datavalue?.value;
+      return {
+        citizenship: citizenship.length ? citizenship : null,
+        photoUrl: file ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' +
+          encodeURIComponent(file) + '?width=500' : null,
+      };
+    } catch { return { citizenship: null, photoUrl: null }; }
   }
 
-  // يعيد أفضل نتيجة موثقة أو null. الثقة من تطابق العنوان وذكر السودان.
+  // سودانيون فقط: بحث بسياق سوداني أيضاً، وكل مرشح يُتحقق من سودانيته قبل قبوله،
+  // وتُفضَّل النتيجة السودانية عند تعدد المطابقات. لا نتيجة سودانية موثقة = null.
   async lookup(name) {
-    let result = null;
-    try { result = await this.searchLang(this.arBase, name); } catch { /* جرّب الإنجليزية */ }
-    if (!result) {
-      try { result = await this.searchLang(this.enBase, name); } catch { result = null; }
+    const known = KNOWN_SUDANESE[normalizeName(name)];
+    if (known) return { ...known, confidence: 0.95, sudanese: true, evidence: 'curated' };
+
+    const plans = [
+      [this.arBase, name], [this.arBase, name + ' سوداني'],
+      [this.enBase, name], [this.enBase, name + ' Sudanese'],
+    ];
+    const seen = new Map();
+    for (const [base, query] of plans) {
+      try {
+        for (const hit of await this.searchTitles(base, query, name)) {
+          const key = base + '|' + hit.title;
+          if (!seen.has(key) || seen.get(key).score < hit.score) seen.set(key, { base, ...hit });
+        }
+      } catch { /* لغة/استعلام فاشل لا يوقف الباقي */ }
     }
-    if (!result) return null;
-    if (!result.photoUrl) result.photoUrl = await this.wikidataPhoto(result.qid);
-    const text = result.extract + ' ' + result.categories.join(' ');
-    const sudanese = /سودان|Sudan/i.test(text);
-    result.confidence = Math.min(1, result.titleScore * 0.7 + (sudanese ? 0.3 : 0));
-    result.sudanese = sudanese;
-    return result;
+    const candidates = [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 8);
+    const verified = [];
+    for (const cand of candidates) {
+      let page = null;
+      try { page = await this.fetchPage(cand.base, cand.title, cand.score); } catch { continue; }
+      if (!page) continue;
+      const { citizenship, photoUrl } = await this.wikidataClaims(page.qid);
+      const evidence = sudaneseEvidence(page, citizenship);
+      if (!evidence) continue; // أجنبي أو غير موثق السودانية: يُرفض مهما تشابه الاسم
+      if (!page.photoUrl) page.photoUrl = photoUrl;
+      page.sudanese = true;
+      page.evidence = evidence;
+      page.confidence = Math.min(1, page.titleScore * 0.7 + 0.3);
+      verified.push(page);
+    }
+    if (!verified.length) return null;
+    verified.sort((a, b) => b.confidence - a.confidence);
+    return verified[0];
   }
 }
 
-module.exports = { Wiki };
+module.exports = { Wiki, sudaneseEvidence, KNOWN_SUDANESE };

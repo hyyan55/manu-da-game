@@ -23,7 +23,7 @@ function heuristicExtract(text) {
   const t = String(text || '');
   const has = (...words) => hasWord(t, ...words);
   let field = 'society';
-  if (has('مغني', 'مغنية', 'مطرب', 'singer')) field = 'singer';
+  if (has('مغني', 'مغنية', 'مطرب', 'رابر', 'راب', 'singer', 'rapper')) field = 'singer';
   else if (has('لاعب كرة', 'footballer')) field = 'football';
   else if (has('شاعر', 'روائي', 'كاتب', 'poet', 'novelist')) field = 'writer';
   else if (has('رئيس', 'وزير', 'سياسي', 'قائد قوات', 'الدعم السريع', 'politician')) field = 'politics';
@@ -40,6 +40,7 @@ function heuristicExtract(text) {
     comedian: ['كوميدي'], journalist: ['صحفي'], sufi: ['صوفي'],
     doctor: ['طبيب'], businessman: ['رجل أعمال'], professor: ['أستاذ جامعي', 'بروفيسور'],
     nickname: ['لقبه', 'لقبها', 'الشهير بـ', 'المعروف بـ', 'المعروفة بـ'],
+    social: ['السوشيال ميديا', 'سوشيال ميديا'], modern: ['رابر', 'راب'],
   };
   for (const [trait, words] of Object.entries(map)) if (has(...words)) traits.push(trait);
   const dead = /\(\d{4}\s*[-–]\s*\d{4}\)|توفي|الراحل/.test(t);
@@ -109,7 +110,8 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
   if (existing) return { status: 'already_known', character: existing };
 
   const found = await wiki.lookup(name);
-  if (!found || found.confidence < 0.6) {
+  // سودانيون فقط: أي نتيجة غير موثقة السودانية تُرفض ولا تدخل الانتظار أبداً
+  if (!found || found.sudanese !== true || found.confidence < 0.6) {
     return { status: 'not_found', confidence: found?.confidence ?? 0 };
   }
   // الاسم الصحيح من عنوان الصفحة الموثقة، مع منع تكراره أيضاً
@@ -122,7 +124,8 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     const raw = await gemini.extractCharacter(
       correctName, found.extract + '\n' + found.categories.join('، '),
       Object.keys(FIELDS), Object.keys(TRAITS));
-    if (raw && raw.isSudaneseFamous !== false) extracted = validateExtract(raw);
+    if (raw && raw.isSudaneseFamous === false) return { status: 'not_found', confidence: found.confidence };
+    if (raw) extracted = validateExtract(raw);
   }
   if (!extracted) extracted = validateExtract(heuristicExtract(found.extract));
 
@@ -133,7 +136,7 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     photoUrl: found.photoUrl || null,
     status: 'pending', // لا تدخل اللعب إلا بعد اعتماد المشرف
     source: 'learned',
-    sources: [found.url],
+    sources: found.sources && found.sources.length ? found.sources : [found.url],
     confidence: found.confidence,
     summary: found.extract.slice(0, 500),
   });

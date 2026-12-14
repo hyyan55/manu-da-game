@@ -7,56 +7,61 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 <style>
-  .card { width: min(560px, 100%); margin: 0 auto; text-align: right; padding: 22px 18px;
-    background: #ffffff; border: none; border-radius: 24px;
+  /* لوحة مشرف منسقة للهاتف بنفس الهوية الفاتحة: بطاقة مرتبة بلا فيض ولا تراكب */
+  .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 12px 10px 26px; }
+  .card { width: 100%; margin: 0 auto; text-align: right; padding: 18px 14px;
+    background: rgba(255,255,255,.95); border: none; border-radius: 22px;
     box-shadow: 0 16px 34px rgba(15,51,84,.25); }
-  .card h1 { font-size: 1.9rem; }
-  .item { border: none; border-radius: 24px; padding: 16px; margin: 14px 0; overflow: hidden; background: #fff; }
-  .head { display: flex; gap: 14px; align-items: center; }
-  .head img { width: 84px; height: 104px; object-fit: cover; object-position: 50% 20%;
-    border: 3px solid var(--green); border-radius: 18px; flex: none; background: var(--paper-2); }
-  .head h3 { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .field-line { color: var(--green-dark); font-weight: 700; margin: 0; font-size: .95rem; }
-  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
-  .fact { background: var(--paper); border: 1.5px solid rgba(43,29,18,.4); border-radius: 14px; padding: 8px 12px; font-size: .92rem; }
-  .fact b { display: block; color: var(--ink-soft); font-size: .78rem; font-weight: 700; margin-bottom: 2px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .card h1 { font-size: 1.5rem; line-height: 1.4; margin: 0; min-width: 0; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .logout { width: auto; flex: none; min-height: 40px; font-size: .9rem; padding: 7px 14px; }
+  .card .lead { font-size: .95rem; line-height: 1.7; margin: 8px 0 4px; }
+  .item { border: 1.5px solid var(--line); border-radius: 18px; padding: 14px 12px; margin: 14px 0 0;
+    overflow: hidden; background: #fff; box-shadow: 0 6px 16px rgba(15,51,84,.10); }
+  .head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .head img { width: 72px; height: 90px; max-width: 72px; max-height: 90px; object-fit: cover; object-position: 50% 20%;
+    border: 3px solid var(--green); border-radius: 16px; flex: none; background: var(--paper-2); display: block; }
+  .head > div { min-width: 0; flex: 1; }
+  .head h3 { margin: 0 0 3px; font-size: 1.28rem; line-height: 1.45; overflow-wrap: break-word; }
+  .field-line { color: var(--green-dark); font-weight: 800; margin: 0; font-size: .95rem; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 2px; }
+  .fact { background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 7px 11px; font-size: .92rem; font-weight: 700; min-width: 0; overflow-wrap: break-word; }
+  .fact b { display: block; color: var(--ink-soft); font-size: .76rem; font-weight: 800; margin-bottom: 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
   .chip { background: var(--paper-2); border: 1.5px solid var(--line); color: var(--ink);
-          border-radius: 999px; padding: 3px 11px; font-size: .85rem; font-weight: 600; }
-  .summary { color: var(--ink-soft); line-height: 1.8; font-size: .95rem; margin: 10px 0 0; overflow-wrap: anywhere; }
-  .source { margin: 10px 0 0; font-size: .92rem; }
-  .source a { color: var(--green-dark); text-decoration: underline; font-weight: 700; }
-  details { margin-top: 12px; }
-  summary { cursor: pointer; color: var(--ink-soft); font-size: .92rem; font-weight: 600; padding: 6px 0; }
-  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 18px;
-             border: 2px solid var(--line); border-radius: 14px; padding: 10px; direction: ltr; text-align: left; background: #fff; }
-  .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 14px; }
-  button.reject { border-color: var(--line); color: var(--red-dark); background: #ffffff; font-weight: 700; }
+          border-radius: 999px; padding: 3px 11px; font-size: .83rem; font-weight: 700; }
+  .summary { color: var(--ink-soft); line-height: 1.75; font-size: .93rem; margin: 10px 0 0; overflow-wrap: break-word;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .source { margin: 9px 0 0; font-size: .92rem; }
+  .source a { color: var(--green-dark); text-decoration: underline; font-weight: 800; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--ink-soft); font-size: .9rem; font-weight: 700; padding: 6px 0; }
+  textarea { width: 100%; font: inherit; font-size: .9rem; border: 2px solid var(--line);
+             border-radius: 14px; padding: 10px; direction: ltr; text-align: left; background: #fff; }
+  .actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; margin-top: 14px; }
+  .actions button { min-height: 52px; font-size: 1rem; padding: 10px 6px; white-space: nowrap; }
+  button.reject { border: 2px solid var(--line); color: var(--red-dark); background: #fff; font-weight: 800;
+    box-shadow: 0 4px 0 var(--line); }
   button.reject:hover { background: var(--paper); }
-  .empty { text-align: center; color: var(--ink-soft); padding: 24px 0; font-weight: 600; }
+  .empty { text-align: center; color: var(--ink-soft); padding: 24px 0; font-weight: 700; }
   .login-card { max-width: 400px; margin: 6vh auto 0; text-align: center; }
   .login-card .badge { width: 74px; height: 74px; margin: 0 auto 14px; border-radius: 18px;
     background: #fff; display: grid; place-items: center; padding: 6px; overflow: hidden;
-    font-size: 2rem; font-weight: 700;
     box-shadow: 0 10px 22px rgba(15,51,84,.25); }
   .login-card .badge img { width: 62px; height: 62px; max-width: 62px; max-height: 62px; object-fit: contain; display: block; }
-  .login-card label { display: block; text-align: right; font-weight: 700; margin: 14px 0 6px; }
+  .login-card label { display: block; text-align: right; font-weight: 800; margin: 14px 0 6px; }
   .login-card input { text-align: right; margin-bottom: 0; }
   .pass-wrap { position: relative; }
   .pass-wrap input { padding-left: 64px; }
   .toggle-pass { position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
     width: auto; min-height: 0; border: none; background: none; box-shadow: none;
-    color: var(--green-dark); font-size: .9rem; font-weight: 700; padding: 6px 8px; }
+    color: var(--green-dark); font-size: .9rem; font-weight: 800; padding: 6px 8px; }
   .toggle-pass:hover { background: none; }
   .login-error { background: var(--paper); border: 2px solid var(--red); color: var(--red-dark);
-    border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 700; }
+    border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 800; }
   .login-card button.primary { margin-top: 18px; }
-  .panel-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
-  .logout { width: auto; flex: none; font-size: .95rem; padding: 9px 16px; }
-  .admin-wrap { width: min(600px, 100%); margin: 0 auto; padding: 14px 16px 28px; }
-  .admin-wrap .pattern { margin-bottom: 16px; }
 </style>
 </head>
 <body>
@@ -155,7 +160,7 @@ async function load() {
     const head = el('div', 'head');
     const img = el('img'); img.src = c.photoUrl || 'default-avatar.svg'; img.alt = ''; img.width = 84; img.height = 104;
     img.onerror = () => { img.src = 'default-avatar.svg'; };
-    const titleBox = el('div');
+    const titleBox = el('div', 'title-box');
     titleBox.appendChild(el('h3', null, c.name));
     titleBox.appendChild(el('p', 'field-line', FIELDS[c.field] || c.field));
     head.append(img, titleBox);
@@ -198,7 +203,7 @@ async function load() {
     item.appendChild(details);
 
     const actions = el('div', 'actions');
-    const approve = el('button', 'primary', 'اعتماد وإدخال اللعب');
+    const approve = el('button', 'primary', 'اعتماد');
     const reject = el('button', 'reject', 'رفض');
     approve.addEventListener('click', async () => {
       let edit = null;

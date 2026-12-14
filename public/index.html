@@ -10,7 +10,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/char-welcome.svg">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="preload" as="image" href="assets/char-thinking.svg">
+<link rel="preload" as="image" href="assets/char-happy.svg">
+<link rel="preload" as="image" href="assets/char-puzzled.svg">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
@@ -21,10 +24,10 @@
 
   <div class="scene">
     <figure class="portrait" aria-hidden="true">
-      <img class="face f-welcome" src="assets/char-welcome.svg" alt="" width="400" height="771">
-      <img class="face f-thinking" src="assets/char-thinking.svg" alt="" width="400" height="771" loading="lazy">
-      <img class="face f-happy" src="assets/char-happy.svg" alt="" width="400" height="771" loading="lazy">
-      <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" width="400" height="771" loading="lazy">
+      <img class="face f-welcome on" src="assets/char-welcome.svg" alt="" width="400" height="771">
+      <img class="face f-thinking" src="assets/char-thinking.svg" alt="" width="400" height="771">
+      <img class="face f-happy" src="assets/char-happy.svg" alt="" width="400" height="771">
+      <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" width="400" height="771">
     </figure>
     <p class="speech" id="speech">حبابك، فكّر في شخصية</p>
 
@@ -34,12 +37,13 @@
       <p class="hint">١٧٨ شخصية سودانية بصورها</p>
     </section>
 
+    <div class="qbox" id="qbox">
+      <p class="qnum" id="qnum" aria-label="رقم السؤال"></p>
+      <p class="question" id="question"></p>
+      <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
+    </div>
+
     <section id="screen-question" class="panel question-panel" hidden>
-      <div class="qbox">
-        <p class="qnum" id="qnum" aria-label="رقم السؤال"></p>
-        <p class="question" id="question"></p>
-        <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
-      </div>
       <div class="answers">
         <button data-answer="yes" class="ans-yes">نعم</button>
         <button data-answer="no" class="ans-no">لا</button>
@@ -78,6 +82,6 @@
   <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
 <script src="session-client.js?v=8"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

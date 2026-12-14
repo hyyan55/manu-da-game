@@ -53,10 +53,10 @@ class Gemini {
     const list = candidates.map((q, i) => `${i}: ${q.text}`).join('\n');
     const out = await this.generateJson(
       `أنت محقق في لعبة تخمين شخصيات سودانية. إجابات اللاعب حتى الآن: ${answersSummary || 'لا شيء بعد'}.\n` +
-      `اختر السؤال الأنسب تالياً من القائمة فقط، وأعد صياغته بلهجة سودانية طبيعية قصيرة دون تغيير معناه ودون تلميح لاسم أي شخصية.\n` +
+      `اختر السؤال الأنسب تالياً من القائمة فقط، وأعد صياغته بلهجة سودانية طبيعية قصيرة لا تتجاوز 70 حرفاً دون تغيير معناه ودون تلميح لاسم أي شخصية.\n` +
       `الأسئلة:\n${list}\nأعد JSON فقط: {"index": رقم, "text": "الصياغة"}`);
     if (!out || !Number.isInteger(out.index) || !candidates[out.index]) return null;
-    const text = typeof out.text === 'string' && out.text.length >= 5 && out.text.length <= 120
+    const text = typeof out.text === 'string' && out.text.length >= 5 && out.text.length <= 80
       ? out.text : candidates[out.index].text;
     return { question: candidates[out.index], text };
   }
