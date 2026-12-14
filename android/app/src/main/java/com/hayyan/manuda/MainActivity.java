@@ -18,6 +18,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -26,20 +27,30 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * «منو ده؟» — تطبيق أندرويد خفيف يفتح النسخة الحية داخل WebView،
- * فتصل أي تحديثات على السيرفر فوراً دون إعادة تثبيت،
- * وقاعدة البيانات (Neon) تعمل من السيرفر كما هي.
+ * «منو ده؟» — نسخة كاملة: الواجهة والجني والخط وصور الشخصيات
+ * مضمّنة داخل التطبيق وتفتح فوراً، واللعب والتعلم والأدمن يتصلون
+ * بالسيرفر الحي وقاعدة Neon، والتحديثات تُزامن من السيرفر دون إعادة تثبيت.
  */
 public class MainActivity extends Activity {
 
     private static final String HOME_URL = "https://manu-da-game.onrender.com/";
     private static final String ALLOWED_HOST = "manu-da-game.onrender.com";
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int BUNDLED_UI_VERSION = 22;
+    private volatile boolean useRemoteUi = false;
+    private Map<String, String> photoMap;
 
     private WebView webView;
     private FrameLayout root;
@@ -68,12 +79,40 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setUserAgentString(settings.getUserAgentString() + " ManuDaAndroid/1.0.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ManuDaAndroid/2.0.0");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                String clean = url.split("\\?")[0];
+                // صور الشخصيات المضمّنة: تظهر فوراً دون شبكة
+                String localPhoto = photoMap().get(clean);
+                if (localPhoto != null) {
+                    return assetResponse("www/" + localPhoto, "image/jpeg");
+                }
+                if (!useRemoteUi && ALLOWED_HOST.equals(request.getUrl().getHost())) {
+                    String path = request.getUrl().getPath();
+                    if (path == null || path.equals("/") || path.equals("/index.html")) {
+                        return assetResponse("www/index.html", "text/html");
+                    }
+                    if (path.equals("/admin") || path.equals("/admin.html")) {
+                        return assetResponse("www/admin.html", "text/html");
+                    }
+                    if (!path.startsWith("/api/")) {
+                        String mime = mimeFor(path);
+                        if (mime != null) {
+                            WebResourceResponse r = assetResponse("www" + path, mime);
+                            if (r != null) return r;
+                        }
+                    }
+                }
+                return null; // API وباقي الطلبات إلى السيرفر الحي وقاعدة Neon
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -107,8 +146,13 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    loadingView.setVisibility(View.GONE);
-                    errorView.setVisibility(View.VISIBLE);
+                    if (useRemoteUi) { // تحديث بعيد تعذّر: ارجع للأصول المحلية
+                        useRemoteUi = false;
+                        view.loadUrl(HOME_URL);
+                    } else {
+                        loadingView.setVisibility(View.GONE);
+                        errorView.setVisibility(View.VISIBLE);
+                    }
                 }
             }
         });
@@ -150,8 +194,75 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(HOME_URL);
+            webView.loadUrl(HOME_URL); // يُخدم محلياً فوراً عبر الاعتراض
         }
+        checkUiUpdate();
+    }
+
+    private Map<String, String> photoMap() {
+        if (photoMap == null) {
+            photoMap = new HashMap<>();
+            try (InputStream in = getAssets().open("www/photos-map.json")) {
+                byte[] buf = new byte[in.available()];
+                int n = in.read(buf);
+                String json = new String(buf, 0, n, StandardCharsets.UTF_8);
+                Matcher m = Pattern.compile("\"([^\"]+)\":\\s*\"([^\"]+)\"").matcher(json);
+                while (m.find()) photoMap.put(m.group(1), m.group(2));
+            } catch (Exception ignored) {
+            }
+        }
+        return photoMap;
+    }
+
+    private WebResourceResponse assetResponse(String assetPath, String mime) {
+        try {
+            InputStream in = getAssets().open(assetPath);
+            return new WebResourceResponse(mime, "UTF-8", in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String mimeFor(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".js")) return "application/javascript";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".json")) return "application/json";
+        return null;
+    }
+
+    /** مزامنة تحديثات الواجهة من السيرفر دون إعادة تثبيت. */
+    private void checkUiUpdate() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(HOME_URL).openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(6000);
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                            c.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = r.readLine()) != null && sb.length() < 200000) sb.append(line);
+                    }
+                    Matcher m = Pattern.compile("styles\\.css\\?v=(\\d+)").matcher(sb.toString());
+                    if (m.find() && Integer.parseInt(m.group(1)) > BUNDLED_UI_VERSION) {
+                        useRemoteUi = true;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                if (webView != null) webView.loadUrl(HOME_URL);
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    // دون نت: النسخة المحلية تعمل وتعرض رسالتها العربية عند الحاجة
+                }
+            }
+        }).start();
     }
 
     private LinearLayout buildMessageView(String title, String message, boolean withRetry) {

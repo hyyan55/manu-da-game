@@ -7,3 +7,6 @@ android/build/
 android/app/build/
 *.apk
 *.keystore
+
+# Full-APK bundled assets are build artifacts (photos/font downloaded by bundle-assets.py)
+android/app/src/main/assets/www/
