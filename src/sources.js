@@ -581,6 +581,6 @@ async function resolvePhotoLink(fetchFn, rawUrl, opts = {}) {
 module.exports = {
   sourceLabel, sourceLabels, sourceKey, dedupeSources, verifyUrl, cleanSources,
   extractOgImage, extractInlineImages, looksLikeLogo, findPhotoFromSources,
-  collectPhotoCandidates, dedupePhotos, verifyPhoto, inspectImageBytes,
+  collectPhotoCandidates, dedupePhotos, verifyPhoto, inspectImageBytes, imageDimensions,
   resolvePhotoLink, pageImageCandidates, isPublicIp, assertPublicUrl, pinimgSmaller, readPartial,
 };

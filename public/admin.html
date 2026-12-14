@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -64,6 +64,8 @@
     padding: 8px 11px; text-align: left; direction: ltr; }
   .manual-photo button { width: auto; flex: none; min-height: 42px; font-size: .86rem; padding: 7px 13px; }
   .photo-msg { font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 5px 0 0; }
+  .gallery-photo { margin-top: 8px; }
+  .gallery-photo button { width: 100%; min-height: 46px; font-size: .95rem; }
   [hidden] { display: none !important; }
   .actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9px; margin-top: 10px;
     position: sticky; bottom: 6px; background: #fff; padding: 6px 0 2px; }
@@ -418,7 +420,70 @@ function buildCard(c) {
       finally { manualBtn.disabled = false; }
     });
     manual.append(manualInput, manualBtn);
-    picker.append(manual, photoMsg);
+    // اختيار صورة من معرض الهاتف: تُضغط في المتصفح قبل الإرسال، وتُحفظ
+    // بايتاتها في قاعدة البيانات مختارة فوراً ثابتة لا تتغير إلا بإرادة المشرف
+    const gallery = el('div', 'gallery-photo');
+    const galleryBtn = el('button', 'primary', '🖼 اختر من المعرض'); galleryBtn.type = 'button';
+    const galleryInput = el('input'); galleryInput.type = 'file';
+    galleryInput.accept = 'image/*'; galleryInput.hidden = true;
+    galleryInput.setAttribute('aria-label', 'اختيار صورة من المعرض');
+    galleryBtn.addEventListener('click', () => galleryInput.click());
+    async function compressGalleryPhoto(file) {
+      const bitmap = await createImageBitmap(file).catch(() => null);
+      let source = bitmap;
+      if (!source) {
+        source = await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const image = new Image();
+          image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+          image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+          image.src = url;
+        });
+      }
+      const w0 = source.width, h0 = source.height;
+      if (!w0 || !h0) throw new Error('decode');
+      let scale = Math.min(1, 900 / Math.max(w0, h0));
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w0 * scale));
+        canvas.height = Math.max(1, Math.round(h0 * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+        const quality = Math.max(0.55, 0.85 - attempt * 0.08);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= 700000 || attempt === 5) return dataUrl;
+        scale *= 0.8;
+      }
+    }
+    galleryInput.addEventListener('change', async () => {
+      const file = galleryInput.files && galleryInput.files[0];
+      galleryInput.value = '';
+      if (!file) return;
+      if (file.type && !file.type.startsWith('image/')) {
+        photoMsg.textContent = 'الملف ليس صورة، اختر صورة من المعرض'; return;
+      }
+      galleryBtn.disabled = true; photoMsg.textContent = 'جارٍ ضغط الصورة وحفظها في قاعدة البيانات…';
+      try {
+        const imageData = await compressGalleryPhoto(file);
+        const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo-upload`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ imageData }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+        if (!r.ok || !d.ok || !d.url) {
+          photoMsg.textContent = d.message || 'تعذّر حفظ الصورة، حاول مجدداً'; return;
+        }
+        addOption(d.url);
+        selectedPhoto = d.url; markSelected();
+        photoMsg.textContent = 'حُفظت صورة المعرض في قاعدة البيانات ✓ ولن تتغير إلا بإرادتك';
+      } catch {
+        photoMsg.textContent = 'تعذّرت قراءة الصورة من المعرض، جرّب صورة JPG أو PNG';
+      } finally { galleryBtn.disabled = false; }
+    });
+    gallery.append(galleryBtn, galleryInput);
+    picker.append(gallery, manual, photoMsg);
     item.appendChild(picker);
     markSelected();
 

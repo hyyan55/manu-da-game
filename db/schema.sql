@@ -55,3 +55,14 @@ ALTER TABLE characters ADD COLUMN IF NOT EXISTS wrong_count INTEGER NOT NULL DEF
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS search_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS last_searched_at TIMESTAMPTZ;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS last_announced_at TIMESTAMPTZ;
+
+-- صور معرض المشرف: البايتات نفسها في قاعدة Neon، فتبقى ثابتة مختارة
+-- عبر إعادة النشر وفتح الأدمن، ولا تتغير إلا باختيار المشرف صورة أخرى
+CREATE TABLE IF NOT EXISTS character_photos (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_character_photos_slug ON character_photos(slug);

@@ -34,12 +34,13 @@ class FileStore {
     this.kind = 'local';
     this.file = file || process.env.LOCAL_DB_FILE ||
       path.join(__dirname, '..', 'data', 'local-db.json');
-    this.data = { characters: [], sessions: [] };
+    this.data = { characters: [], sessions: [], photos: [] };
   }
   async init(seed) {
     if (fs.existsSync(this.file)) {
       try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* ابدأ فارغاً */ }
     }
+    this.data.photos = this.data.photos || [];
     for (const c of seed) {
       const i = this.data.characters.findIndex((x) => x.slug === c.slug);
       const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
@@ -94,6 +95,21 @@ class FileStore {
     this.save();
     return toCharacter(row);
   }
+  // صورة معرض المشرف: البايتات في قاعدة البيانات نفسها، ثابتة عبر إعادة
+  // التشغيل/النشر، والرابط /api/photos/<id> هو ما يُحفظ مختاراً في الشخصية
+  async saveCharacterPhoto(slug, mime, buffer) {
+    const id = crypto.randomUUID();
+    this.data.photos = this.data.photos || [];
+    this.data.photos.push({ id, slug, mime, data: Buffer.from(buffer).toString('base64') });
+    this.save();
+    return id;
+  }
+  async getCharacterPhoto(id) {
+    const row = (this.data.photos || []).find((x) => x.id === id);
+    if (!row) return null;
+    return { id: row.id, slug: row.slug, mime: row.mime,
+      data: Buffer.from(row.data, 'base64') };
+  }
   async createSession(state) {
     const s = { id: crypto.randomUUID(), state, status: 'playing', announced_slug: null };
     this.data.sessions.push(s); this.save();
@@ -121,6 +137,7 @@ class PgStore {
   async init(seed) {
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     await this.pool.query(schema);
+    this.data.photos = this.data.photos || [];
     for (const c of seed) {
       await this.pool.query(
         `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,status,source)
@@ -188,6 +205,19 @@ class PgStore {
     const { rows } = await this.pool.query(
       `UPDATE characters SET ${sets}, updated_at=now() WHERE slug=$1 RETURNING *`, [slug]);
     return toCharacter(rows[0]);
+  }
+  async saveCharacterPhoto(slug, mime, buffer) {
+    const id = crypto.randomUUID();
+    await this.pool.query(
+      'INSERT INTO character_photos (id,slug,mime,data) VALUES ($1,$2,$3,$4)',
+      [id, slug, mime, buffer]);
+    return id;
+  }
+  async getCharacterPhoto(id) {
+    const { rows } = await this.pool.query(
+      'SELECT id,slug,mime,data FROM character_photos WHERE id=$1', [id]);
+    if (!rows[0]) return null;
+    return { id: rows[0].id, slug: rows[0].slug, mime: rows[0].mime, data: rows[0].data };
   }
   async createSession(state) {
     const id = crypto.randomUUID();

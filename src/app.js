@@ -7,6 +7,7 @@ const { FIELDS } = require('./questions');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
 const { sourceLabels, verifyPhoto, resolvePhotoLink } = require('./sources');
 const { notifyPendingCharacter, handleTelegramUpdate } = require('./telegram');
+const { parseUploadedImage } = require('./upload-photo');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -26,6 +27,7 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use('/api/admin/characters', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '32kb' }));
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
@@ -85,6 +87,20 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
     await store.updateSession(session.id, { state, status: 'playing' });
     return { type: 'question', questionNumber: state.answers.length + 1, text };
   }
+
+  // صورة معرض محفوظة بايتاتها في قاعدة البيانات نفسها (Neon): ثابتة عبر
+  // إعادة النشر، وتُعرض في المرشحات وشاشة الإعلان من هذا المسار
+  app.get('/api/photos/:id', async (req, res, next) => {
+    try {
+      if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !store.getCharacterPhoto)
+        return res.status(404).json({ error: 'not_found' });
+      const photo = await store.getCharacterPhoto(req.params.id);
+      if (!photo) return res.status(404).json({ error: 'not_found' });
+      res.set('Content-Type', photo.mime);
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      res.send(photo.data);
+    } catch (e) { next(e); }
+  });
 
   app.get('/api/health', async (req, res) => {
     const characters = await approvedCharacters();
@@ -340,6 +356,27 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
         { photoUrl: chosen, photoSelected: true, photoCandidates });
       invalidateCharacters();
       res.json({ ok: true, character: c, message: 'حُفظ اختيارك ✓' });
+    } catch (e) { next(e); }
+  });
+  // اختيار صورة من معرض هاتف المشرف: مضغوطة في المتصفح، متحقق من
+  // بايتاتها خادمياً، محفوظة في قاعدة البيانات نفسها ومختارة فوراً ثابتة
+  // لا تتغير بتحديث النظام ولا بإعادة النشر ولا بفتح الأدمن
+  app.post('/api/admin/characters/:slug/photo-upload', adminAuth, async (req, res, next) => {
+    try {
+      const current = (await store.listCharacters()).find((c) => c.slug === req.params.slug);
+      if (!current) return res.status(404).json({ error: 'not_found' });
+      const parsed = parseUploadedImage(req.body?.imageData);
+      if (!parsed.ok)
+        return res.status(400).json({ error: 'invalid_photo', message: parsed.message });
+      const id = await store.saveCharacterPhoto(req.params.slug, parsed.mime, parsed.buffer);
+      const chosen = `/api/photos/${id}`;
+      const photoCandidates = [...(current.photoCandidates || [])];
+      if (!photoCandidates.includes(chosen)) photoCandidates.push(chosen);
+      const c = await store.updateCharacter(req.params.slug,
+        { photoUrl: chosen, photoSelected: true, photoCandidates });
+      invalidateCharacters();
+      res.json({ ok: true, character: c, url: chosen,
+        message: 'حُفظت صورة المعرض في قاعدة البيانات ✓ ولن تتغير إلا بإرادتك' });
     } catch (e) { next(e); }
   });
   app.post('/api/admin/characters/:slug/approve', adminAuth, async (req, res, next) => {
