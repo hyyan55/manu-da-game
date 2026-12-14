@@ -31,7 +31,7 @@ def main():
     os.makedirs(os.path.join(WWW, "fonts"))
 
     # 1) UI files
-    for f in ["index.html", "admin.html", "app.js", "session-client.js", "styles.css", "default-avatar.svg"]:
+    for f in ["index.html", "admin.html", "app.js", "network.js", "session-client.js", "styles.css", "default-avatar.svg"]:
         shutil.copy(os.path.join(ROOT, "public", f), os.path.join(WWW, f))
     for f in os.listdir(os.path.join(ROOT, "public/assets")):
         shutil.copy(os.path.join(ROOT, "public/assets", f), os.path.join(WWW, "assets", f))

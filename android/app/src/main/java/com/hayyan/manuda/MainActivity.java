@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final String HOME_URL = "https://manu-da-game.onrender.com/";
     private static final String ALLOWED_HOST = "manu-da-game.onrender.com";
     private static final int FILE_CHOOSER_REQUEST = 1001;
-    private static final int BUNDLED_UI_VERSION = 22;
+    private static final int BUNDLED_UI_VERSION = 27;
     private volatile boolean useRemoteUi = false;
     private Map<String, String> photoMap;
 
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setUserAgentString(settings.getUserAgentString() + " ManuDaAndroid/2.0.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ManuDaAndroid/2.0.1");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
@@ -183,8 +183,8 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
         loadingView = buildMessageView("منو ده؟", "جارٍ التحميل…", false);
-        errorView = buildMessageView("لا يوجد اتصال",
-                "تأكد من الإنترنت ثم حاول مرة أخرى.", true);
+        errorView = buildMessageView("لا يوجد اتصال بالإنترنت",
+                "لا يوجد اتصال بالإنترنت، شغّل الشبكة وجرّب تاني", true);
         errorView.setVisibility(View.GONE);
         root.addView(loadingView);
         root.addView(errorView);

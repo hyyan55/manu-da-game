@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -146,6 +146,7 @@
     <button class="ghost logout" id="logout-btn">تسجيل خروج</button>
   </div>
   <p class="lead">مكان القبول للمنتظرة، وكل الشخصيات الموجودة بإحصاءاتها.</p>
+  <p class="login-error" id="network-alert" role="alert" hidden></p>
   <div class="tabs" role="tablist">
     <button type="button" class="ghost active" id="tab-pending">بانتظار القبول</button>
     <button type="button" class="ghost" id="tab-all">كل الشخصيات</button>
@@ -178,7 +179,17 @@
   </section>
 </main>
 </div>
+<script src="network.js?v=27"></script>
 <script>
+const NET = globalThis.ManuNetwork || {
+  OFFLINE_MESSAGE: 'لا يوجد اتصال بالإنترنت، شغّل الشبكة وجرّب تاني',
+  isConnectionError: (err, online) => online === false || !!(err && (err.network || err.connection)),
+  messageForError: (err, fallback, online) =>
+    (online === false || (err && (err.network || err.connection)))
+      ? 'لا يوجد اتصال بالإنترنت، شغّل الشبكة وجرّب تاني' : fallback,
+  tagFetchError: (err) => { err.network = true; err.connection = true; return err; },
+  watch: () => () => {},
+};
 const FIELDS = {"singer": "الغناء", "football": "كرة القدم", "writer": "الأدب والشعر", "politics": "السياسة والحكم", "acting": "التمثيل والكوميديا", "media": "الإعلام والصحافة", "religion": "الدين والتصوف", "society": "المجتمع والعلم والأعمال", "sport": "رياضات أخرى غير كرة القدم"};
 const TRAIT_LABELS = {"modern_wedding": "مغني/مغنية أعراس حديثة", "heritage_wedding": "مغني/مغنية تراثية في الأعراس", "radio_golden": "من جيل إذاعة أم درمان الذهبي", "oud_composer": "تعزف العود وتلحّن", "club_captain_title": "قادت ناديها كابتناً للقب الدوري", "afcon_national": "مثّلت المنتخب في أمم أفريقيا", "both_rivals_star": "لعبت للهلال والمريخ والمنتخب", "diaspora_writer": "كاتب/كاتبة في المهجر", "prison_poet": "سُجنت بسبب شعرها/مواقفها", "islamist_minister": "وزير من التيار الإسلامي", "military_ruler": "حكمت من موقع عسكري", "sufi_tomb": "شيخ صوفي له ضريح يُزار", "media_founder_editor": "أسست وسيلة إعلام وترأست تحريرها", "comedy_social": "كوميدية السوشيال ميديا", "olympic_athlete": "عدّاء/عدّاءة أولمبية", "women_pioneer": "رائدة ودافعت عن قضايا المرأة", "award_winner": "نالت جائزة أو وساماً", "university_graduate": "درست في الجامعة", "former_teacher": "عملت مدرساً/مدرسة", "lived_exile": "عاشت فترة في المنفى", "sibling_famous": "لها أخ/أخت مشهورة", "born_khartoum": "وُلدت في الخرطوم", "born_omdurman": "وُلدت في أم درمان", "born_wad_madani": "وُلدت في ود مدني", "born_kassala": "وُلدت في كسلا", "born_port_sudan": "وُلدت في بورتسودان", "born_atbara": "وُلدت في عطبرة", "born_shendi": "وُلدت في شندي", "born_elobeid": "وُلدت في الأبيض", "born_nyala": "وُلدت في نيالا", "born_dongola": "وُلدت في دنقلا", "born_abroad": "وُلدت خارج السودان", "died_young": "توفيت قبل الخمسين", "long_lived": "عاشت أكثر من 85 عاماً", "born_before_1930": "وُلدت قبل 1930", "oud": "تغنّي بمصاحبة العود", "national": "للشخصية أعمال وطنية مشهورة", "heritage": "تغنّي أغاني تراثية", "hakiba": "تنتمي لجيل أغاني الحقيبة", "modern": "أسلوبها الغنائي حديث/شبابي", "daluka": "تغنّي بالدلوكة", "tambour": "تغنّي بمصاحبة الطنبور", "composer": "تلحّن أعمالها بنفسها", "pioneer": "تُعدّ من الروّاد الأوائل في مجالها", "nickname": "للشخصية لقب مشهور يعرفها به الجمهور", "diaspora": "عاشت فترة طويلة خارج السودان", "social": "شهرة مرتبطة بالسوشيال ميديا", "hilal": "يرتبط اسمها بنادي الهلال", "merrikh": "يرتبط اسمها بنادي المريخ", "national_team": "لعبت للمنتخب الوطني", "striker": "مهاجم", "midfielder": "لاعب وسط", "defender": "مدافع", "goalkeeper": "حارس مرمى", "captain": "حملت شارة الكابتن", "abroad": "احترفت خارج السودان", "poet": "شاعر/شاعرة", "novelist": "كتبت روايات مشهورة", "dialect": "تكتب بالعامية السودانية", "professor": "أستاذ جامعي", "english": "تكتب بالإنجليزية", "playwright": "كتبت للمسرح", "journalist": "تعمل في الصحافة", "president": "تولّت رئاسة الدولة", "pm": "تولّت رئاسة الحكومة", "minister": "تولّت منصباً وزارياً", "military": "للشخصية خلفية عسكرية", "army_chief": "قائد للجيش", "rsf": "ترتبط بقوات الدعم السريع", "army": "من قيادات الجيش", "coup": "وصلت للحكم بانقلاب عسكري", "party": "ترتبط بحزب سياسي", "islamist": "تنتمي للتيار الإسلامي", "leftist": "تنتمي لليسار", "ansar": "ترتبط بطائفة الأنصار", "rebel": "قادت حركة مسلحة", "governor": "تولّت منصب والي", "vice_president": "تولّت منصب نائب رئيس", "diplomat": "عملت في السلك الدبلوماسي", "economist": "خبير اقتصادي", "parliament": "دخلت البرلمان", "women": "عُرفت بالدفاع عن قضايا المرأة", "comedian": "كوميدية", "theatre": "تعمل في المسرح", "tv": "تظهر في التلفزيون", "actor": "ممثل/ممثلة", "actress": "ممثلة", "director": "تعمل في الإخراج", "columnist": "تكتب عموداً صحفياً", "radio": "تعمل في الإذاعة", "presenter": "تقدّم برامج", "sufi": "صوفية", "sheikh": "تُلقّب بالشيخ", "madah": "عُرفت بالمدائح النبوية", "qadiriyya": "تنتمي للطريقة القادرية", "khatmiyya": "تنتمي للطريقة الختمية", "burhaniyya": "تنتمي للطريقة البرهانية", "scholar": "عالم دين", "imam": "إمام مسجد", "preacher": "داعية", "salafi": "تنتمي للتيار السلفي", "education": "عُرفت بخدمة التعليم", "doctor": "طبيب/طبيبة", "union": "قادت عملاً نقابياً", "activist": "عُرفت بالنشاط العام/الثوري", "businessman": "رجل/سيدة أعمال", "football_admin": "أدارت نادي كرة قدم", "historian": "مؤرخ", "writer": "للشخصية مؤلفات منشورة", "athletics": "من ألعاب القوى", "olympic": "شاركت في الأولمبياد", "medal": "نالت ميدالية أولمبية", "world_champion": "نالت بطولة عالم", "retired": "اعتزلت أو توقفت عن نشاطها الأساسي", "current": "تشغل منصباً رسمياً حالياً", "orchestra": "تغنّي مع فرقة موسيقية", "radio_songs": "بُثّت أغاني عبر إذاعة أم درمان في عصرها الذهبي", "album": "أصدرت ألبومات غنائية مسجلة", "wedding_singer": "اشتهرت بالغناء في حفلات الأعراس والمناسبات", "aghani_program": "شاركت في برنامج «أغاني وأغاني»", "love_songs": "اشتهرت بأغاني عاطفية", "fusha_songs": "غنّت قصائد بالفصحى", "lyricist": "تكتب كلمات أغانيها", "madih_singer": "تغنّي المديح النبوي أيضاً", "folk_region": "ترتبط أغانيها بتراث منطقة سودانية محددة", "revolutionary": "للشخصية أعمال حماسية/ثورية مشهورة", "winger": "جناح هجومي", "fullback": "ظهير", "centre_back": "قلب دفاع", "defensive_mid": "لاعب ارتكاز دفاعي", "playmaker": "صانع ألعاب", "centre_forward": "رأس حربة صريح", "continental_club": "لعبت مع ناديها في بطولات أفريقيا للأندية", "league_title": "فازت بالدوري السوداني الممتاز", "both_clubs": "لعبت للهلال والمريخ معاً", "afcon": "شاركت في كأس أمم أفريقيا", "national_captain": "حملت شارة كابتن المنتخب الوطني", "current_player": "ما زالت تلعب حالياً", "libya_pro": "احترفت في الدوري الليبي", "african_title": "فازت ببطولة أفريقية للأندية", "diwan": "صدر للشخصية ديوان شعر", "short_stories": "كتبت قصصاً قصيرة", "literary_prize": "نالت جائزة أدبية عربية أو عالمية", "translated": "تُرجمت أعمال إلى لغات أخرى", "political_poetry": "عُرف شعرها بالطابع السياسي/الوطني", "sufi_poetry": "في شعرها نَفَس صوفي واضح", "fusha_poetry": "تكتب الشعر بالفصحى", "arab_publishing": "نُشرت أعمال خارج السودان", "foreign_minister": "تولّت وزارة الخارجية", "defence_minister": "تولّت وزارة الدفاع", "party_leader": "قادت حزباً سياسياً", "umma_party": "ترتبط بحزب الأمة", "ncp": "ارتبطت بالمؤتمر الوطني", "transitional_gov": "شاركت في حكومة انتقالية بعد ثورة", "war2023": "طرف قيادي في حرب 2023", "elected_office": "وصلت إلى منصبها بانتخابات ديمقراطية", "overthrown": "أُطيح بها بانقلاب أو ثورة", "sovereign_council": "كانت عضواً في مجلس السيادة", "security_chief": "تولّت إدارة جهاز الأمن والمخابرات", "darfur_link": "ترتبط بدارفور ارتباطاً مباشراً", "radio_drama": "عملت في الدراما الإذاعية", "tv_series": "شاركت في مسلسلات تلفزيونية", "youtube_comedy": "تقدّم محتوى كوميدياً على يوتيوب/السوشيال", "serious_drama": "عُرفت بأدوار درامية جادة", "fixed_character": "اشتهرت بشخصية كوميدية ثابتة", "editor_in_chief": "ترأست تحرير صحيفة", "talk_show": "قدّمت برنامجاً حوارياً تلفزيونياً", "correspondent": "عملت مراسلة لقناة عربية", "media_founder": "أسست صحيفة أو قناة", "sports_media": "بدأت من الإعلام الرياضي", "tariqa_founder": "أسست طريقة صوفية", "tomb_shrine": "للشخصية قبة/ضريح مشهور يُزار", "friday_preacher": "عُرفت بخطب الجمعة", "online_lectures": "تنتشر محاضرات على السوشيال ميديا", "ansar_sunna": "ترتبط بجماعة أنصار السنة", "khalifa": "خليفة/مرشد طريقة صوفية", "company_founder": "أسست شركة أو مجموعة أعمال", "club_president": "ترأست نادي كرة قدم", "executed": "أُعدمت", "communist_leader": "كانت من قيادات الحزب الشيوعي", "protest2019": "برزت في ثورة ديسمبر 2018", "human_rights": "عُرفت بالدفاع عن حقوق الإنسان", "un_role": "شغلت منصباً في الأمم المتحدة أو منظماتها", "industry": "ارتبطت أعمال بالصناعة", "middle_distance": "تخصصت في سباقات 400/800 متر", "high_jump": "تخصصت في الوثب العالي", "african_games_gold": "نالت ذهبية الألعاب الأفريقية", "world_championship": "شاركت في بطولة العالم لألعاب القوى", "national_record": "تحمل رقماً قياسياً سودانياً في تخصصها", "prison": "سُجنت بسبب مواقفها أو نشاطها", "race800": "تخصصت في سباق 800 متر", "race400": "تخصصت في سباق 400 متر", "abroad_now": "تقيم حالياً خارج السودان"};
 const ERAS = { old: 'قبل 1970', mid: '1970 – 1999', new: 'بعد 2000' };
@@ -194,6 +205,34 @@ function el(tag, cls, text) {
 const loadingView = document.getElementById('loading-view');
 const loginView = document.getElementById('login-view');
 const panelView = document.getElementById('panel-view');
+function browserOnline() {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+function connectionMessage(err, fallback) {
+  return NET.messageForError(err, fallback, browserOnline());
+}
+function showNetworkAlert(message) {
+  const alert = document.getElementById('network-alert');
+  alert.textContent = message || '';
+  alert.hidden = !message;
+  alert.style.display = message ? 'block' : 'none';
+}
+async function adminFetch(path, options) {
+  if (!browserOnline()) throw NET.tagFetchError(new Error('network'));
+  try {
+    return await fetch(path, options);
+  } catch (err) {
+    throw NET.tagFetchError(err);
+  }
+}
+function responseError(res, data, fallback) {
+  const err = new Error((data && data.message) || fallback);
+  err.status = res.status;
+  err.code = data && data.error;
+  err.serverMessage = (data && data.message) || '';
+  if (NET.isConnectionError(err, browserOnline())) err.connection = true;
+  return err;
+}
 function showLogin(message) {
   panelView.hidden = true; loadingView.hidden = true; loginView.hidden = false;
   const err = document.getElementById('login-error');
@@ -211,7 +250,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   const btn = document.getElementById('login-btn');
   btn.disabled = true;
   try {
-    const res = await fetch('/api/admin/login', {
+    const res = await adminFetch('/api/admin/login', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         username: document.getElementById('username').value.trim(),
@@ -219,14 +258,18 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showLogin(data.message || 'تعذّر تسجيل الدخول، حاول مجدداً'); return; }
+    if (!res.ok) {
+      const err = responseError(res, data, 'تعذّر تسجيل الدخول، حاول مجدداً');
+      showLogin(data.message || connectionMessage(err, 'تعذّر تسجيل الدخول، حاول مجدداً'));
+      return;
+    }
     document.getElementById('password').value = '';
     load();
-  } catch { showLogin('تعذّر الاتصال بالسيرفر، حاول مجدداً'); }
+  } catch (err) { showLogin(connectionMessage(err, 'تعذّر تسجيل الدخول، حاول مجدداً')); }
   finally { btn.disabled = false; }
 });
 document.getElementById('logout-btn').addEventListener('click', async () => {
-  await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+  await adminFetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
   showLogin('');
 });
 
@@ -407,22 +450,22 @@ function buildCard(c) {
       photoMsg.textContent = 'جارٍ حفظ اختيارك…';
       const run = async () => {
         try {
-          const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo`, {
+          const r = await adminFetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo`, {
             method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ photoUrl: url }),
           });
           const d = await r.json().catch(() => ({}));
           if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
-          if (!r.ok || !d.ok) throw new Error(d.message || 'save failed');
+          if (!r.ok || !d.ok) throw responseError(r, d, 'save failed');
           if (seq !== chooseSeq) return;
           if (d.character && d.character.photoUrl && d.character.photoUrl !== url) {
             addOption(d.character.photoUrl); selectedPhoto = d.character.photoUrl; markSelected();
           }
           photoMsg.textContent = 'حُفظ اختيارك ✓ ولن يتغير إلا بإرادتك';
-        } catch {
+        } catch (err) {
           if (seq !== chooseSeq) return;
           selectedPhoto = previous; markSelected();
-          photoMsg.textContent = 'تعذّر حفظ الاختيار، حاول مجدداً';
+          photoMsg.textContent = connectionMessage(err, 'تعذّر حفظ الاختيار، حاول مجدداً');
         }
       };
       saveQueue = saveQueue.then(run, run);
@@ -440,7 +483,7 @@ function buildCard(c) {
       if (!url) return;
       manualBtn.disabled = true; photoMsg.textContent = 'جارٍ التحقق…';
       try {
-        const r = await fetch('/api/admin/verify-photo', {
+        const r = await adminFetch('/api/admin/verify-photo', {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ url }),
         });
@@ -449,7 +492,7 @@ function buildCard(c) {
         if (!d.ok) { photoMsg.textContent = d.message || 'الرابط غير صالح'; return; }
         addOption(d.url); manualInput.value = '';
         await choosePhoto(d.url);
-      } catch { photoMsg.textContent = 'تعذّر التحقق، حاول مجدداً'; }
+      } catch (err) { photoMsg.textContent = connectionMessage(err, 'تعذّر التحقق، حاول مجدداً'); }
       finally { manualBtn.disabled = false; }
     });
     manual.append(manualInput, manualBtn);
@@ -501,22 +544,26 @@ function buildCard(c) {
       try {
         const imageData = await compressGalleryPhoto(file);
         await saveQueue.catch(() => {});
-        const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo-upload`, {
+        const r = await adminFetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/photo-upload`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ imageData }),
         });
         const d = await r.json().catch(() => ({}));
         if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
         if (!r.ok || !d.ok || !d.url) {
-          photoMsg.textContent = d.message || 'تعذّر حفظ الصورة، حاول مجدداً'; return;
+          const err = responseError(r, d, 'تعذّر حفظ الصورة، حاول مجدداً');
+          photoMsg.textContent = d.message || connectionMessage(err, 'تعذّر حفظ الصورة، حاول مجدداً');
+          return;
         }
         addOption(d.url);
         if (seq === chooseSeq) {
           selectedPhoto = d.url; markSelected();
           photoMsg.textContent = 'حُفظت صورة المعرض في قاعدة البيانات ✓ ولن تتغير إلا بإرادتك';
         }
-      } catch {
-        photoMsg.textContent = 'تعذّرت قراءة الصورة من المعرض، جرّب صورة JPG أو PNG';
+      } catch (err) {
+        photoMsg.textContent = NET.isConnectionError(err, browserOnline())
+          ? NET.OFFLINE_MESSAGE
+          : 'تعذّرت قراءة الصورة من المعرض، جرّب صورة JPG أو PNG';
       } finally { galleryBtn.disabled = false; }
     });
     gallery.append(galleryBtn, galleryInput);
@@ -532,18 +579,38 @@ function buildCard(c) {
       // الاعتماد يرسل الصورة المختارة فقط، والصفات المحفوظة تبقى كما هي
       const edit = selectedPhoto ? { photoUrl: selectedPhoto } : {};
       approve.disabled = reject.disabled = true;
-      const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ edit }),
-      });
-      if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
-      load();
+      try {
+        const r = await adminFetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ edit }),
+        });
+        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw responseError(r, d, 'تعذّر الاعتماد، حاول مجدداً');
+        }
+        showNetworkAlert('');
+        load();
+      } catch (err) {
+        approve.disabled = reject.disabled = false;
+        showNetworkAlert(connectionMessage(err, 'تعذّر الاعتماد، حاول مجدداً'));
+      }
     });
     reject.addEventListener('click', async () => {
       approve.disabled = reject.disabled = true;
-      const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/reject`, { method: 'POST' });
-      if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
-      load();
+      try {
+        const r = await adminFetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/reject`, { method: 'POST' });
+        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw responseError(r, d, 'تعذّر الرفض، حاول مجدداً');
+        }
+        showNetworkAlert('');
+        load();
+      } catch (err) {
+        approve.disabled = reject.disabled = false;
+        showNetworkAlert(connectionMessage(err, 'تعذّر الرفض، حاول مجدداً'));
+      }
     });
     actions.append(approve, reject);
     item.appendChild(actions);
@@ -625,16 +692,20 @@ async function load() {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 45000);
-    try { res = await fetch('/api/admin/characters', { signal: ctrl.signal }); }
+    try { res = await adminFetch('/api/admin/characters', { signal: ctrl.signal }); }
     finally { clearTimeout(timer); }
     data = await res.json().catch(() => ({}));
-  } catch {
-    showLoadError('تعذّر تحميل اللوحة، تحقق من الاتصال وحاول مجدداً');
+  } catch (err) {
+    showLoadError(connectionMessage(err, 'تعذّر تحميل اللوحة، حاول مجدداً'));
     return;
   }
   if (res.status === 401) { showLogin(''); return; }
   if (res.status === 503) { showLogin(data.message || 'لوحة المشرف غير مفعلة حالياً'); return; }
-  if (!res.ok) { showLoadError('حدث خطأ في السيرفر، حاول مجدداً'); return; }
+  if (!res.ok) {
+    const err = responseError(res, data, 'حدث خطأ في السيرفر، حاول مجدداً');
+    showLoadError(data.message || connectionMessage(err, 'حدث خطأ في السيرفر، حاول مجدداً'));
+    return;
+  }
   allCharacters = data.characters || [];
   pendingCharacters = data.pending || allCharacters.filter((c) => c.status === 'pending');
   const fieldFilter = document.getElementById('field-filter');
@@ -647,6 +718,23 @@ async function load() {
   renderAll();
   showTab(currentTab);
 }
+// تنبيه فوري لانقطاع الشبكة، وإعادة تحميل تلقائية للوحة عند عودتها
+// إن كانت متوقفة على خطأ تحميل؛ أخطاء السيرفر الأخرى تبقى مميزة.
+NET.watch({
+  onOffline: () => {
+    if (!panelView.hidden) showNetworkAlert(NET.OFFLINE_MESSAGE);
+    else if (!loginView.hidden) showLogin(NET.OFFLINE_MESSAGE);
+    else showLoadError(NET.OFFLINE_MESSAGE);
+  },
+  onOnline: () => {
+    showNetworkAlert('');
+    if (!loadingView.hidden && !document.getElementById('retry-btn').hidden) load();
+    else if (!loginView.hidden &&
+             document.getElementById('login-error').textContent === NET.OFFLINE_MESSAGE) {
+      showLogin('');
+    }
+  },
+});
 load();
 </script>
 </body>

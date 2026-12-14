@@ -241,6 +241,12 @@ input::placeholder { color: #8aa5b8; }
 .error {
   color: #fff; text-align: center; margin: 14px 0 0; font-weight: 800;
   background: var(--red); border-radius: 16px; padding: 11px 14px;
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.error[hidden] { display: none !important; }
+.error button {
+  width: auto; min-height: 38px; padding: 6px 14px; border: 2px solid #fff;
+  background: #fff; color: var(--red-dark); box-shadow: none; font-size: .92rem;
 }
 .foot {
   margin-top: auto; padding-top: 14px;

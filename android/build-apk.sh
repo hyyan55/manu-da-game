@@ -6,7 +6,7 @@
 #   JAVA_HOME, ANDROID_HOME (with build-tools/35.0.0 and platforms/android-35)
 #   MANUDA_KEYSTORE, MANUDA_KEYSTORE_PASSWORD, MANUDA_KEY_PASSWORD
 #   MANUDA_KEY_ALIAS (default: manuda)
-# Output: ../manu-da-v2.0.0.apk (full bundled-assets build; run bundle-assets.py first)
+# Output: ../manu-da-v2.0.1.apk (full bundled-assets build; run bundle-assets.py first)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,8 +15,8 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/apk-tools/android-sdk}"
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/35.0.0"
 ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-VERSION_CODE=2
-VERSION_NAME="2.0.0"
+VERSION_CODE=3
+VERSION_NAME="2.0.1"
 MIN_SDK=21
 TARGET_SDK=35
 OUT="../manu-da-v${VERSION_NAME}.apk"

@@ -14,7 +14,7 @@
 <link rel="preload" as="image" href="assets/char-happy.svg">
 <link rel="preload" as="image" href="assets/char-puzzled.svg">
 <link rel="preload" as="image" href="assets/char-angry.svg">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
@@ -80,10 +80,11 @@
     </section>
   </div>
 
-  <p class="error" id="error" hidden></p>
+  <div class="error" id="error" role="alert" hidden><span id="error-text"></span><button type="button" id="error-retry" hidden>إعادة المحاولة</button></div>
   <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
+<script src="network.js?v=27"></script>
 <script src="session-client.js?v=8"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

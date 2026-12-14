@@ -2,6 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const screens = ['start', 'question', 'announce', 'giveup'];
 let busy = false;
+let lastFailedAction = null;
+let lastFailedAutoRetry = false;
+const NET = window.ManuNetwork;
 
 const SPEECH = {
   welcome: 'حبابك، فكّر في شخصية',
@@ -37,12 +40,21 @@ function show(name) {
   document.body.dataset.screen = name;
   for (const s of screens) $('screen-' + s).hidden = s !== name;
 }
-function fail(msg) {
+function fail(msg, retryAction) {
   const e = $('error');
-  e.textContent = msg || '';
+  $('error-text').textContent = msg || '';
+  $('error-retry').hidden = !retryAction;
   e.hidden = !msg;
+  if (!msg) { lastFailedAction = null; lastFailedAutoRetry = false; }
+}
+function showOffline(retryAction) {
+  setMood('unsure');
+  fail(NET.OFFLINE_MESSAGE, retryAction || lastFailedAction);
 }
 async function api(path, body) {
+  if (navigator.onLine === false) {
+    const err = new Error('network'); err.network = true; err.connection = true; throw err;
+  }
   let res;
   try {
     res = await fetch(path, {
@@ -51,12 +63,14 @@ async function api(path, body) {
       body: JSON.stringify(body || {}),
     });
   } catch (e) {
-    const err = new Error('network'); err.network = true; throw err;
+    throw NET.tagFetchError(e);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'خطأ في الاتصال');
     err.code = data.error; err.status = res.status;
+    err.serverMessage = data.message || '';
+    if (NET.isConnectionError(err, navigator.onLine)) err.connection = true;
     throw err;
   }
   return data;
@@ -95,25 +109,46 @@ function render(step) {
     show('giveup');
   }
 }
-async function guard(fn) {
+async function guard(fn, options = {}) {
   if (busy) return;
   busy = true;
   document.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-  try { await fn(); }
-  catch (e) { fail('حصلت مشكلة، جرّب تاني'); }
-  finally {
+  try {
+    await fn();
+    lastFailedAction = null; lastFailedAutoRetry = false;
+  } catch (e) {
+    lastFailedAction = fn;
+    lastFailedAutoRetry = !!options.autoRetryOnOnline;
+    fail(NET.messageForError(e, 'حصلت مشكلة، جرّب تاني', navigator.onLine), fn);
+  } finally {
     busy = false;
     document.querySelectorAll('button').forEach((b) => { b.disabled = false; });
   }
 }
+$('error-retry').addEventListener('click', () => {
+  if (lastFailedAction) guard(lastFailedAction, { autoRetryOnOnline: lastFailedAutoRetry });
+});
+// تنبيه فوري عند انقطاع الشبكة، واستعادة تلقائية للأفعال الآمنة عند عودتها.
+// الإجابات لا تُعاد تلقائياً حتى لا تتكرر إن وصلت للسيرفر وضاع الرد؛
+// يبقى زر «إعادة المحاولة» ظاهراً لها.
+NET.watch({
+  onOffline: () => showOffline(),
+  onOnline: () => {
+    if (lastFailedAction && lastFailedAutoRetry) {
+      guard(lastFailedAction, { autoRetryOnOnline: true });
+    } else if (!lastFailedAction) {
+      fail('');
+    }
+  },
+});
 async function start() {
   setMood('thinking');
   render(await game.start());
 }
-$('btn-start').addEventListener('click', () => guard(start));
-$('btn-again').addEventListener('click', () => guard(start));
-$('btn-again2').addEventListener('click', () => guard(start));
-$('btn-restart').addEventListener('click', () => guard(start));
+$('btn-start').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
+$('btn-again').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
+$('btn-again2').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
+$('btn-restart').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
 document.querySelectorAll('[data-answer]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (busy) return;
@@ -151,6 +186,6 @@ $('btn-learn').addEventListener('click', () => guard(async () => {
   if (!name) { fail('اكتب الاسم أولاً'); return; }
   const res = await api('/api/learn', { name });
   $('learn-msg').textContent = res.message;
-}));
+}, { autoRetryOnOnline: true }));
 setMood('welcome');
 show('start');
