@@ -1,15 +1,16 @@
 'use strict';
 // بحث ويكيبيديا العربية ثم الإنجليزية + ويكيداتا للصورة عند غيابها.
 const { normalizeName } = require('./normalize');
-const { cleanSources, findPhotoFromSources, verifyUrl } = require('./sources');
+const { cleanSources, findPhotoFromSources, verifyPhoto } = require('./sources');
 
 // ألقاب سودانية موثقة بمصادر عربية لا صفحة ويكيبيديا لها بعد — تُفضَّل على أي مطابقة أجنبية بنفس اللقب
 const KNOWN_SUDANESE = {
   [normalizeName('سولجا')]: {
     title: 'أسامة أشرف «سولجا»',
     extract: 'سولجا واسمه الحقيقي أسامة أشرف هو رابر سوداني، بدأ رحلته مع الراب في الخرطوم، ويغني باللهجة السودانية ويمزج الإيقاعات السودانية بالراب الحديث، واشتهر عبر السوشيال ميديا.',
-    // صورة معنونة «الفنان السوداني سولجا» في مقال العربية نفسه
-    photoUrl: 'https://vid.alarabiya.net/images/2020/08/10/43ea2a17-7f66-4b01-bb9c-d6cca9af162a/43ea2a17-7f66-4b01-bb9c-d6cca9af162a.jpg',
+    // صورة سولجا الحقيقية من مقال ذا ناشيونال (عُاينت بصرياً: مستلقٍ على أريكة
+    // بجاكيت جلد). صورة العربية السابقة كانت شعاراً باهتاً على بياض فحُذفت.
+    photoUrl: 'https://www.thenationalnews.com/resizer/v2/NQCXYXMHUJGUHEHKAIX6TWYW44.jpeg?auth=1bc599abd72acd5da2a800fb3b7f5e450f16824df2332a505d096689638ce4bd&focal=2519%2C1667&width=1200&height=630',
     categories: ['تصنيف:مغنو راب سودانيون'],
     qid: null,
     url: 'https://www.alarabiya.net/culture-and-art/2026/09/12/%D9%85%D9%86-%D8%A7%D9%84%D8%AE%D8%B1%D8%B7%D9%88%D9%85-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9-%D8%B3%D9%88%D9%84%D8%AC%D8%A7-%D9%88%D8%B8%D8%A7%D8%B8%D8%A7-%D9%8A%D8%B4%D8%B9%D9%84%D8%A7%D9%86-%D8%AD%D8%B6%D9%88%D8%B1-%D8%A7%D9%84%D8%B1%D8%A7%D8%A8-%D8%A7%D9%84%D8%B3%D9%88%D8%AF%D8%A7%D9%86%D9%8A',
@@ -113,8 +114,8 @@ class Wiki {
     const rawSources = page.sources && page.sources.length ? page.sources : [page.url];
     page.sources = await cleanSources(this.fetch, rawSources);
     if (!page.sources.length && page.url) page.sources = [page.url];
-    if (page.photoUrl && !(await verifyUrl(this.fetch, page.photoUrl, { image: true }))) {
-      page.photoUrl = null; // رابط صورة ميت لا يُحفظ
+    if (page.photoUrl && !(await verifyPhoto(this.fetch, page.photoUrl))) {
+      page.photoUrl = null; // ميتة أو شعار/نائبة شبه بيضاء لا تُحفظ
     }
     if (!page.photoUrl) {
       page.photoUrl = await findPhotoFromSources(this.fetch, page.sources);

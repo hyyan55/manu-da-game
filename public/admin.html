@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -44,6 +44,8 @@
   .sources a { color: var(--green-dark); text-decoration: none; font-weight: 800; font-size: .84rem;
     background: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 11px; }
   details { margin-top: 7px; }
+  /* JSON مخفي فعلاً حتى الضغط، مهما كان سلوك المتصفح الافتراضي */
+  details:not([open]) > textarea { display: none !important; }
   summary { cursor: pointer; color: var(--ink-soft); font-size: .84rem; font-weight: 700; padding: 4px 0; }
   textarea { width: 100%; font: inherit; font-size: .88rem; border: 2px solid var(--line);
              border-radius: 12px; padding: 9px; direction: ltr; text-align: left; background: #fff; }
@@ -221,6 +223,7 @@ async function load() {
     }
 
     const details = el('details');
+    details.open = false;
     details.appendChild(el('summary', null, 'تعديل متقدم (JSON)'));
     const area = el('textarea'); area.rows = 3;
     area.placeholder = '{"traits":["nickname"]}';

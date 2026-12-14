@@ -39,9 +39,37 @@ function sourceKey(url) {
     const u = new URL(url);
     let path = u.pathname;
     try { path = decodeURIComponent(path); } catch { /* اتركه كما هو */ }
+    // معاملات التتبع لا تصنع مصدراً جديداً (سبب ظهور بيلبورد مرتين)
+    const params = [...u.searchParams.entries()]
+      .filter(([k]) => !/^(utm_|fbclid|gclid|ref$|source$)/i.test(k))
+      .sort().map(([k, v]) => k + '=' + v).join('&');
     return (u.hostname.toLowerCase().replace(/^www\./, '') +
-      path.replace(/\/+$/, '') + (u.search || '')).toLowerCase();
+      path.replace(/\/+$/, '') + (params ? '?' + params : '')).toLowerCase();
   } catch { return String(url || '').trim().toLowerCase(); }
+}
+
+// تسميات مميزة: اسم موقع واحد لا يظهر مرتين بلا تمييز —
+// عند تكرار الموقع يُضاف وصف الصفحة (صفحة الفنان/مقال/عنوان الرابط)
+function sourceLabels(urls) {
+  const list = dedupeSources(urls);
+  const counts = {};
+  for (const url of list) counts[sourceLabel(url)] = (counts[sourceLabel(url)] || 0) + 1;
+  return list.map((url) => {
+    const label = sourceLabel(url);
+    if (counts[label] < 2) return { url, label };
+    let hint = '';
+    try {
+      const parts = new URL(url).pathname.split('/').filter(Boolean)
+        .map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+      if (parts.some((x) => /artist/.test(x))) hint = 'صفحة الفنان';
+      else {
+        const words = parts.filter((x) => !/^\d+$/.test(x) && x.length > 2)
+          .slice(-1)[0]?.replace(/[-_]+/g, ' ').trim();
+        hint = words ? words.slice(0, 42) : 'صفحة أخرى';
+      }
+    } catch { hint = 'صفحة أخرى'; }
+    return { url, label: label + ' — ' + hint };
+  });
 }
 
 function dedupeSources(urls) {
@@ -126,7 +154,74 @@ function extractOgImage(html, baseUrl) {
 // شعارات وأيقونات وصور نائبة لا تصلح صورة شخصية
 function looksLikeLogo(imageUrl) {
   const u = String(imageUrl || '').toLowerCase();
-  return /logo|favicon|sprite|placeholder|default[-_]?avatar|og[-_]?default|share[-_]?default|site[-_]?icon/.test(u);
+  return /logo|favicon|sprite|placeholder|default|blank|no[-_]?image|noimage|avatar|og[-_]?image[-_]?default|share[-_]?default|site[-_]?icon|watermark/.test(u);
+}
+
+// فحص محتوى الصورة فعلياً لا رابطها فقط: صورة العربية النائبة كانت
+// 1920×1079 لكن 15KB فقط وشعاراً باهتاً على بياض — بايت/بكسل شبه صفر.
+// صورة فوتوغرافية حقيقية تحمل تفاصيل فلا تنضغط لهذا الحد.
+function imageDimensions(buf) {
+  if (buf.length < 24) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50) // PNG
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  if (buf.toString('ascii', 0, 3) === 'GIF')
+    return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    const kind = buf.toString('ascii', 12, 16);
+    if (kind === 'VP8X') return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+    if (kind === 'VP8L') {
+      const b = buf.readUInt32LE(21);
+      return { width: 1 + (b & 0x3fff), height: 1 + ((b >> 14) & 0x3fff) };
+    }
+    if (kind === 'VP8 ' && buf.length > 30)
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    return null;
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) { // JPEG: ابحث عن SOF
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const marker = buf[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+        return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+      i += 2 + buf.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
+function inspectImageBytes(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input || []);
+  const dims = imageDimensions(buf);
+  if (!dims || !dims.width || !dims.height)
+    return { ok: false, reason: 'not-image', bytes: buf.length };
+  const { width, height } = dims;
+  const bpp = buf.length / (width * height);
+  const aspect = width / height;
+  if (Math.min(width, height) < 180) return { ok: false, reason: 'too-small', width, height, bytes: buf.length, bpp };
+  if (aspect > 3.2 || aspect < 0.31) return { ok: false, reason: 'logo-aspect', width, height, bytes: buf.length, bpp };
+  if (buf.length < 6000) return { ok: false, reason: 'tiny-file', width, height, bytes: buf.length, bpp };
+  // شبه بيضاء/فارغة: أبعاد كبيرة وحجم ضئيل (العربية: 0.007 بايت/بكسل)
+  if (width * height > 200_000 && bpp < 0.025)
+    return { ok: false, reason: 'near-blank', width, height, bytes: buf.length, bpp };
+  return { ok: true, width, height, bytes: buf.length, bpp };
+}
+
+// صورة حقيقية: GET فعلي + نوع صورة + فحص بايتات (لا HEAD ولا 200 فقط)
+async function verifyPhoto(fetchFn, url) {
+  if (!url || !/^https?:\/\//i.test(url) || looksLikeLogo(url)) return false;
+  try {
+    const res = await fetchWithTimeout(fetchFn, url, { method: 'GET', timeoutMs: 10000 });
+    const status = res.status ?? (res.ok ? 200 : 0);
+    if (status < 200 || status >= 300) return false;
+    const ct = contentType(res);
+    if (ct && !ct.startsWith('image/')) return false;
+    if (typeof res.arrayBuffer !== 'function') return false;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 10 * 1024 * 1024) return false;
+    return inspectImageBytes(buf).ok;
+  } catch { return false; }
 }
 
 // بحث صورة من صفحات المصادر نفسها: og:image لصفحة موثقة عن الشخصية،
@@ -143,13 +238,13 @@ async function findPhotoFromSources(fetchFn, sourceUrls) {
       const html = await res.text();
       const image = extractOgImage(html, url);
       if (!image || looksLikeLogo(image)) continue;
-      if (await verifyUrl(fetchFn, image, { image: true })) return image;
+      if (await verifyPhoto(fetchFn, image)) return image;
     } catch { /* مصدر فاشل لا يوقف الباقي */ }
   }
   return null;
 }
 
 module.exports = {
-  sourceLabel, sourceKey, dedupeSources, verifyUrl, cleanSources,
-  extractOgImage, looksLikeLogo, findPhotoFromSources,
+  sourceLabel, sourceLabels, sourceKey, dedupeSources, verifyUrl, cleanSources,
+  extractOgImage, looksLikeLogo, findPhotoFromSources, verifyPhoto, inspectImageBytes,
 };

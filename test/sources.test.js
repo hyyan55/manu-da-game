@@ -3,15 +3,27 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { sourceLabel, dedupeSources, verifyUrl, cleanSources,
-  extractOgImage, findPhotoFromSources } = require('../src/sources');
+const { sourceLabel, sourceLabels, dedupeSources, verifyUrl, cleanSources,
+  extractOgImage, findPhotoFromSources, inspectImageBytes, verifyPhoto } = require('../src/sources');
 const { refreshPendingCharacter } = require('../src/learn');
 const { Wiki } = require('../src/wiki');
 
+// بايتات JPEG بأبعاد وحجم محددين لفحص الصور النائبة شبه البيضاء
+function jpegBytes(width, height, total) {
+  const head = Buffer.alloc(21);
+  head[0] = 0xff; head[1] = 0xd8; head[2] = 0xff; head[3] = 0xc0;
+  head.writeUInt16BE(17, 4); head[6] = 8;
+  head.writeUInt16BE(height, 7); head.writeUInt16BE(width, 9);
+  return Buffer.concat([head, Buffer.alloc(Math.max(0, total - head.length), 0x5a)]);
+}
+const REAL_PHOTO = jpegBytes(1200, 630, 158000);   // كصورة ذا ناشيونال الحقيقية
+const PLACEHOLDER = jpegBytes(1920, 1079, 15186);  // كشعار العربية على بياض
 function res(status, ct, body = '') {
   return { ok: status >= 200 && status < 300, status,
     headers: { get: (h) => (h.toLowerCase() === 'content-type' ? ct : null) },
-    text: async () => body, json: async () => ({}) };
+    text: async () => body, json: async () => ({}),
+    arrayBuffer: async () => REAL_PHOTO.buffer.slice(
+      REAL_PHOTO.byteOffset, REAL_PHOTO.byteOffset + REAL_PHOTO.length) };
 }
 
 test('تسمية المصادر بأسماء مواقعها لا «المصدر» مكررة', () => {
@@ -68,14 +80,40 @@ test('استخراج og:image وبحث الصورة من صفحة المصدر �
   assert.strictEqual(photo, 'https://cdn.test/soulja.jpg');
 });
 
-test('سولجا: صورة حقيقية ومصادر مصححة شغالة من البيانات الموثقة', async () => {
+test('فحص الصورة: شعار شبه أبيض يُرفض وصورة حقيقية تُقبل', async () => {
+  assert.strictEqual(inspectImageBytes(PLACEHOLDER).ok, false);
+  assert.strictEqual(inspectImageBytes(PLACEHOLDER).reason, 'near-blank');
+  assert.strictEqual(inspectImageBytes(REAL_PHOTO).ok, true);
+  assert.strictEqual(inspectImageBytes(Buffer.from('<html>404</html>')).ok, false);
   const fetchFn = async (url) => {
-    if (url.includes('vid.alarabiya.net')) return res(200, 'image/jpeg');
-    return res(200, 'text/html');
+    const r = res(200, 'image/jpeg');
+    if (url.includes('placeholder')) r.arrayBuffer = async () => PLACEHOLDER;
+    return r;
   };
+  assert.strictEqual(await verifyPhoto(fetchFn, 'https://cdn.test/placeholder.jpg'), false);
+  assert.strictEqual(await verifyPhoto(fetchFn, 'https://cdn.test/logo.png'), false);
+  assert.strictEqual(await verifyPhoto(fetchFn, 'https://cdn.test/person.jpg'), true);
+});
+
+test('مصدر مكرر الاسم يُميَّز بوصف صفحته ولا يتكرر بمعاملات تتبع', () => {
+  const out = sourceLabels([
+    'https://www.billboardarabia.com/artist-details/%D8%B3%D9%88%D9%84%D8%AC%D8%A7?utm_source=share',
+    'https://billboardarabia.com/artist-details/سولجا/',
+    'https://www.billboardarabia.com/news/soulja-cairo',
+    'https://www.thenationalnews.com/arts/x',
+  ]);
+  assert.strictEqual(out.length, 3);
+  assert.strictEqual(new Set(out.map((o) => o.label)).size, 3, out.map((o) => o.label).join(' | '));
+  assert.ok(out[0].label.includes('صفحة الفنان'));
+  assert.strictEqual(out[2].label, 'ذا ناشيونال');
+});
+
+test('سولجا: صورة حقيقية ومصادر مصححة شغالة من البيانات الموثقة', async () => {
+  const fetchFn = async (url) => res(200, url.includes('thenationalnews.com/resizer') ? 'image/jpeg' : 'text/html');
   const wiki = new Wiki({}, fetchFn);
   const found = await wiki.lookup('سولجا');
-  assert.ok(found.photoUrl && found.photoUrl.includes('vid.alarabiya.net'), found.photoUrl);
+  assert.ok(found.photoUrl && found.photoUrl.includes('thenationalnews.com'), found.photoUrl);
+  assert.ok(!found.photoUrl.includes('alarabiya'), 'لا شعار العربية');
   assert.ok(found.sources.some((u) => u.includes('alarabiya.net')));
   assert.ok(found.sources.some((u) => u.includes('billboardarabia.com')));
   // لا رابط العربية المكسور القديم (إلى القاهرة بلا لام)
@@ -85,21 +123,25 @@ test('سولجا: صورة حقيقية ومصادر مصححة شغالة من 
 test('تحديث المنتظر عند فتح الأدمن: صورة سولجا وحذف المصدر الميت', async () => {
   const fetchFn = async (url) => {
     if (url.includes('%D8%A7%D9%82%D8%A7%D9%87%D8%B1%D8%A9')) return res(404, 'text/html');
-    if (url.includes('vid.alarabiya.net')) return res(200, 'image/jpeg');
+    if (url.includes('vid.alarabiya.net')) { // الشعار النائب القديم في البطاقة
+      const r = res(200, 'image/jpeg'); r.arrayBuffer = async () => PLACEHOLDER; return r;
+    }
+    if (url.includes('thenationalnews.com/resizer')) return res(200, 'image/jpeg');
     return res(200, 'text/html');
   };
   const wiki = new Wiki({}, fetchFn);
   let saved = null;
   const store = { updateCharacter: async (slug, patch) => { saved = { slug, ...patch }; return saved; } };
   const pending = {
-    slug: 'soulja-1', name: 'أسامة أشرف «سولجا»', photoUrl: null,
+    slug: 'soulja-1', name: 'أسامة أشرف «سولجا»',
+    photoUrl: 'https://vid.alarabiya.net/images/x.jpg', // شعار نائب يجب استبداله
     sources: [
       'https://www.alarabiya.net/culture-and-art/2026/09/12/x-%D8%A7%D9%82%D8%A7%D9%87%D8%B1%D8%A9',
       'https://www.billboardarabia.com/artist-details/%D8%B3%D9%88%D9%84%D8%AC%D8%A7',
     ],
   };
   const fresh = await refreshPendingCharacter({ store, wiki }, pending);
-  assert.ok(fresh.photoUrl && fresh.photoUrl.includes('vid.alarabiya.net'), fresh.photoUrl);
+  assert.ok(fresh.photoUrl && fresh.photoUrl.includes('thenationalnews.com'), fresh.photoUrl);
   assert.ok(!fresh.sources.some((u) => u.includes('%D8%A7%D9%82%D8%A7%D9%87%D8%B1%D8%A9')));
   assert.ok(fresh.sources.some((u) => u.includes('alarabiya.net')));
   assert.ok(saved && saved.photoUrl === fresh.photoUrl, 'حُفظ التحديث في القاعدة');
@@ -113,5 +155,7 @@ test('أدمن مضغوط: عنوان سطر واحد ووصف سطرين وJSON
   assert.ok(html.includes('المزيد'));
   assert.ok(!html.includes("el('a', null, 'المصدر ↗')"), 'لا مصدر مكرر الاسم');
   assert.ok(!/<details[^>]+open/.test(html), 'JSON مطوي افتراضياً');
+  assert.ok(html.includes('details:not([open]) > textarea'), 'المحتوى مخفي حتى الضغط');
+  assert.ok(html.includes('details.open = false'), 'لا يُفتح تلقائياً');
   assert.ok(html.includes('position: sticky'), 'أزرار ثابتة');
 });

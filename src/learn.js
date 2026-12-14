@@ -4,7 +4,7 @@
 const { FIELDS, TRAITS } = require('./questions');
 const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
-const { cleanSources, findPhotoFromSources, dedupeSources } = require('./sources');
+const { cleanSources, findPhotoFromSources, dedupeSources, verifyPhoto } = require('./sources');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -152,6 +152,8 @@ async function refreshPendingCharacter({ store, wiki }, character) {
     const fetchFn = (wiki && wiki.fetch) || fetch;
     let sources = await cleanSources(fetchFn, character.sources || []);
     let photoUrl = character.photoUrl || null;
+    // الصورة الموجودة تُفحص أيضاً: شعار/نائبة شبه بيضاء تُستبدل لا تبقى
+    if (photoUrl && !(await verifyPhoto(fetchFn, photoUrl))) photoUrl = null;
 
     // لقب مقتبس في الاسم (أسامة أشرف «سولجا») قد له بيانات موثقة أحدث
     const alias = String(character.name || '').match(/«([^»]+)»/)?.[1];
@@ -167,7 +169,7 @@ async function refreshPendingCharacter({ store, wiki }, character) {
     }
 
     const patch = {};
-    if (photoUrl && photoUrl !== character.photoUrl) patch.photoUrl = photoUrl;
+    if (photoUrl !== (character.photoUrl || null)) patch.photoUrl = photoUrl;
     if (JSON.stringify(sources) !== JSON.stringify(character.sources || [])) patch.sources = sources;
     if (!Object.keys(patch).length) return character;
     return (await store.updateCharacter(character.slug, patch)) || { ...character, ...patch };

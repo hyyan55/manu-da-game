@@ -5,7 +5,7 @@ const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
-const { sourceLabel } = require('./sources');
+const { sourceLabels } = require('./sources');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -253,7 +253,7 @@ function createApp({ store, gemini, wiki }) {
       for (const c of await store.listCharacters('pending')) {
         const fresh = await refreshPendingCharacter({ store, wiki }, c);
         pending.push({ ...fresh,
-          sources: (fresh.sources || []).map((url) => ({ url, label: sourceLabel(url) })) });
+          sources: sourceLabels(fresh.sources || []) });
       }
       res.json({ pending });
     } catch (e) { next(e); }
