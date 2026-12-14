@@ -4,7 +4,7 @@ const screens = ['start', 'question', 'announce', 'giveup'];
 let busy = false;
 
 const SPEECH = {
-  welcome: 'أهلاً بيك! فكّر في شخصية…',
+  welcome: 'حبابك، فكّر في شخصية',
   thinking: 'خليني أفكّر…',
   unsure: 'ما عارف؟ طيب، سؤال تاني',
   happy: 'عرفتها!',

@@ -1,4 +1,4 @@
-/* منو ده؟ — v10: إصلاح شاشة البداية (فقاعة واحدة بجانب الجنّي وسطر فكرة هادئ تحتها، بلا فقاعة شاردة ولا قصّ للعنوان) فوق تخطيط v9 على نمط أكيناتور */
+/* منو ده؟ — v11: شاشة سؤال أقرب لأكيناتور (جنّي أكبر ممتد على الجنب، صندوق سؤال أصغر بذيل يشير للجنّي، إجابات خفيفة) + إصلاح شاشة البداية v10 */
 :root {
   --sky-1: #6ea8dd;
   --sky-2: #a8cfee;
@@ -92,6 +92,9 @@ body[data-mood="sad"] .f-puzzled { opacity: 1; }
   width: 16px; height: 16px; background: #fff; border-radius: 3px;
 }
 body[data-screen="question"] .speech { display: none; }
+/* شاشة السؤال: الجنّي أكبر ويمتد طولياً على الجنب كما أكيناتور */
+body[data-screen="question"] .scene { grid-template-columns: minmax(0, 1fr) 190px; }
+body[data-screen="question"] .portrait { width: 190px; height: 366px; }
 
 /* شاشة البداية: جنّي كبير وفقاعة ترحيب واحدة بجانبه، وسطر فكرة اللعبة هادئ تحتها فوق زر العب — بلا عناصر مطلقة الموضع تفيض أو تتراكب */
 body[data-screen="start"] .scene {
@@ -118,40 +121,45 @@ body[data-screen="start"] .speech::after { left: auto; right: -8px; }
 .lead { color: var(--ink-soft); font-size: 1.05rem; font-weight: 700; line-height: 1.75; margin: 2px 0 14px; }
 .hint { color: var(--navy); font-size: .9rem; font-weight: 800; margin: 12px 0 0; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
 
-/* صندوق السؤال: شريط جانبي داكن برقم السؤال */
+/* صندوق السؤال: أصغر، شريط جانبي داكن برقم السؤال وذيل يشير للجنّي */
 .qbox {
-  position: relative; display: flex; align-items: stretch; overflow: hidden;
-  background: var(--card); border-radius: 14px; min-height: 104px;
-  box-shadow: 0 12px 26px rgba(15, 51, 84, .22);
+  position: relative; display: flex; align-items: stretch;
+  background: var(--card); border-radius: 14px; min-height: 86px;
+  box-shadow: 0 10px 22px rgba(15, 51, 84, .18);
+}
+.qbox::before {
+  content: ""; position: absolute; top: 50%; left: -8px; margin-top: -8px;
+  transform: rotate(45deg);
+  width: 16px; height: 16px; background: #fff; border-radius: 3px;
 }
 .qnum {
-  flex: none; width: 46px; margin: 0; display: grid; place-items: center;
-  background: var(--navy); color: #fff;
-  font-size: 1.35rem; font-weight: 900;
+  flex: none; width: 42px; margin: 0; display: grid; place-items: center;
+  background: var(--navy); color: #fff; border-radius: 0 14px 14px 0;
+  font-size: 1.3rem; font-weight: 900;
 }
 .question {
-  flex: 1; min-width: 0; margin: 0; padding: 14px 14px 18px;
-  font-size: 1.34rem; font-weight: 900; line-height: 1.55;
+  flex: 1; min-width: 0; margin: 0; padding: 12px 13px 16px;
+  font-size: 1.22rem; font-weight: 900; line-height: 1.5;
   display: grid; align-items: center; overflow-wrap: break-word;
 }
-.progress { position: absolute; bottom: 0; right: 46px; left: 0; height: 5px; background: var(--paper-2); }
+.progress { position: absolute; bottom: 0; right: 42px; left: 10px; height: 4px; background: var(--paper-2); border-radius: 4px; overflow: hidden; }
 .progress span {
   display: block; height: 100%; width: 3%;
   background: var(--red); transition: width .45s ease;
 }
 
-/* الإجابات: قائمة عمودية في صندوق فاتح */
+/* الإجابات: صندوق فاتح بسيط بصفوف نصية نظيفة دون هيمنة */
 .answers {
-  margin-top: 12px; padding: 6px;
-  background: var(--card); border-radius: 16px;
-  box-shadow: 0 12px 26px rgba(15, 51, 84, .20);
+  margin-top: 10px; padding: 2px 8px;
+  background: rgba(255, 255, 255, .80); border-radius: 14px;
+  box-shadow: 0 8px 18px rgba(15, 51, 84, .14);
   display: flex; flex-direction: column;
 }
 .answers button {
-  min-height: 52px; padding: 10px 12px; border-radius: 11px;
+  min-height: 46px; padding: 8px 10px; border-radius: 9px;
   background: transparent; box-shadow: none; color: var(--ink);
-  font-size: 1.16rem; font-weight: 800;
-  border-bottom: 1.5px solid var(--paper-2);
+  font-size: 1.08rem; font-weight: 800;
+  border-bottom: 1px solid var(--paper-2);
 }
 .answers button:last-child { border-bottom: none; }
 .answers button:hover { background: var(--paper); filter: none; }
@@ -185,6 +193,11 @@ button.ghost {
 button.ghost:hover { background: rgba(255, 255, 255, .85); filter: none; }
 button:disabled { opacity: .55; cursor: default; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.question-panel .row { margin-top: 8px; gap: 8px; }
+.question-panel button.ghost {
+  min-height: 36px; padding: 5px 8px; font-size: .9rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .45);
+}
 
 /* الإعلان وغلبتني: بطاقة فاتحة بجانب الجنّي */
 .announce-panel, .giveup-panel {
@@ -232,6 +245,8 @@ input::placeholder { color: #8aa5b8; }
 @media (max-width: 380px) {
   .scene { grid-template-columns: minmax(0, 1fr) 128px; }
   .portrait { width: 128px; height: 247px; }
+  body[data-screen="question"] .scene { grid-template-columns: minmax(0, 1fr) 158px; }
+  body[data-screen="question"] .portrait { width: 158px; height: 305px; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 112px; height: 216px; }
   body[data-screen="start"] .scene { grid-template-columns: 148px minmax(0, 1fr); }
   body[data-screen="start"] .portrait { width: 148px; height: 285px; }
@@ -241,6 +256,8 @@ input::placeholder { color: #8aa5b8; }
 }
 @media (max-height: 700px) {
   .portrait { width: 124px; height: 239px; }
+  body[data-screen="question"] .scene { grid-template-columns: minmax(0, 1fr) 150px; }
+  body[data-screen="question"] .portrait { width: 150px; height: 289px; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 108px; height: 208px; }
   body[data-screen="start"] .scene { grid-template-columns: 138px minmax(0, 1fr); }
   body[data-screen="start"] .portrait { width: 138px; height: 266px; }
