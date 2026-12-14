@@ -100,6 +100,25 @@ test('خط التعلم بمحاكاة ويكيبيديا وGemini: pending ثم
   assert.ok((await store.listCharacters('approved')).some((c) => c.slug === pending[0].slug));
 });
 
+test('انحدار حميدتي: منع التكرار بالاسم بلا لقب وباللقب وحده، وصفات بلا عبث', async (t) => {
+  const { base, store } = await startServer(t);
+  for (const name of ['محمد حمدان دقلو', 'حميدتي', 'محمد حمدان دقلو حميدتي']) {
+    const r = await post(base, '/api/learn', { name });
+    assert.strictEqual(r.data.status, 'already_known', name);
+    assert.ok(r.data.message.includes('محمد حمدان دقلو حميدتي'), r.data.message);
+  }
+  assert.strictEqual((await store.listCharacters('pending')).length, 0, 'لا نسخة مكررة pending');
+
+  const { heuristicExtract, validateExtract } = require('../src/learn');
+  const ex = heuristicExtract('محمد حمدان دقلو ولقبه حميدتي هو قائد قوات الدعم السريع، ويعود أصله إلى قبيلة الرزيقات');
+  assert.strictEqual(ex.field, 'politics');
+  assert.ok(!ex.traits.includes('oud'), 'يعود ليست عود: ' + ex.traits);
+  assert.ok(ex.traits.includes('rsf') && ex.traits.includes('nickname'));
+  assert.deepStrictEqual(
+    validateExtract({ field: 'politics', traits: ['oud', 'nickname'] }).traits, ['nickname'],
+    'صفة لا تصلح للمجال تُحذف');
+});
+
 test('Gemini: تدوير المفاتيح عند 429 والبديل عند غياب المفتاح', async () => {
   let calls = 0;
   const fakeFetch = async () => {

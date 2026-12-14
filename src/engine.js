@@ -6,6 +6,7 @@ const { QUESTIONS, QUESTION_BY_ID, valueOf } = require('./questions');
 const CONFIG = {
   maxQuestions: 30, minQuestions: 10, announceProbability: 0.88,
   announceMargin: 0.55, sigAnnounceProbability: 0.70, sigAnnounceMargin: 0.35,
+  sigYesProbability: 0.85, sigYesMargin: 0.50, // إعلان السؤال الأخير فقط
   confirmationTrigger: 0.55, confirmationsRequired: 2,
   maxConfirmationAttempts: 4, confirmationCooldown: 3,
   strengthYes: 0.93, strengthProbably: 0.80,
@@ -21,28 +22,53 @@ function knowability(qid) {
 
 const ANSWER_VALUE = { yes: 1, probably_yes: 0.75, dont_know: 0.5, probably_no: 0.25, no: 0 };
 
-// ذاكرة قيم الصفات: حساب valueOf لكل شخصية/سؤال مرة واحدة
-const valueCache = new WeakMap();
-function cachedValue(character, qid) {
-  let m = valueCache.get(character);
-  if (!m) { m = new Map(); valueCache.set(character, m); }
-  if (!m.has(qid)) m.set(qid, valueOf(character, qid));
-  return m.get(qid);
+// مصفوفة قيم الصفات لكل قائمة شخصيات: حساب valueOf مرة واحدة،
+// وتسريع التسجيل ومكسب المعلومات (نفس الحساب تماماً، بلا تغيير في النتائج)
+const matrixCache = new WeakMap();
+function matrixFor(characters) {
+  let m = matrixCache.get(characters);
+  if (m) return m;
+  const qids = QUESTIONS.map((q) => q.id);
+  for (const c of characters) if (c.sig) qids.push('sig:' + c.slug);
+  const qIndex = new Map(qids.map((q, i) => [q, i]));
+  const cols = qids.length;
+  const values = new Int8Array(characters.length * cols); // -1 مجهول، 0 لا، 1 نعم
+  characters.forEach((c, ci) => {
+    qids.forEach((qid, qi) => {
+      const v = valueOf(c, qid);
+      values[ci * cols + qi] = v === null ? -1 : v ? 1 : 0;
+    });
+  });
+  m = { qIndex, cols, values };
+  matrixCache.set(characters, m);
+  return m;
+}
+function cachedValue(character, qid) { return valueOf(character, qid); }
+
+const LOG_P = {}; // av -> [log P(إجابة|القيمة لا), log P(إجابة|القيمة نعم)]
+for (const av of [1, 0.75, 0.25, 0]) {
+  const strength = { 1: CONFIG.strengthYes, 0.75: CONFIG.strengthProbably, 0.25: 1 - CONFIG.strengthProbably, 0: 1 - CONFIG.strengthYes }[av];
+  LOG_P[av] = [Math.log(1 - strength), Math.log(strength)];
 }
 
 function scoreCharacters(characters, answers) {
-  const scored = characters.map((c) => {
+  const { qIndex, cols, values } = matrixFor(characters);
+  const terms = [];
+  for (const a of answers) {
+    const av = ANSWER_VALUE[a.answer];
+    if (av === undefined || av === 0.5) continue;
+    const qi = qIndex.get(a.questionId);
+    if (qi === undefined) continue;
+    terms.push([qi, LOG_P[av]]);
+  }
+  const scored = characters.map((c, ci) => {
     let log = 0;
-    for (const a of answers) {
-      const v = cachedValue(c, a.questionId);
-      if (v === null) continue;
-      const av = ANSWER_VALUE[a.answer];
-      if (av === undefined || av === 0.5) continue;
-      const strength = { 1: CONFIG.strengthYes, 0.75: CONFIG.strengthProbably, 0.25: 1 - CONFIG.strengthProbably, 0: 1 - CONFIG.strengthYes }[av];
-      const p = v ? strength : 1 - strength;
-      log += Math.log(p);
+    const base = ci * cols;
+    for (const [qi, lp] of terms) {
+      const v = values[base + qi];
+      if (v >= 0) log += lp[v];
     }
-    return { character: c, log };
+    return { character: c, index: ci, log };
   });
   const max = Math.max(...scored.map((s) => s.log));
   let sum = 0;
@@ -53,13 +79,25 @@ function scoreCharacters(characters, answers) {
 }
 
 // مكسب معلومات تقريبي: قرب توزيع الإجابة المتوقع من النصفين مرجحاً باحتمالات المرشحين
-function infoGain(scored, qid) {
+function infoGain(scored, qid, characters) {
   let pYes = 0, pKnown = 0;
-  for (const s of scored) {
-    const v = cachedValue(s.character, qid);
-    if (v === null) continue;
-    pKnown += s.probability;
-    if (v) pYes += s.probability;
+  if (characters) {
+    const { qIndex, cols, values } = matrixFor(characters);
+    const qi = qIndex.get(qid);
+    if (qi === undefined) return -1;
+    for (const s of scored) {
+      const v = values[s.index * cols + qi];
+      if (v < 0) continue;
+      pKnown += s.probability;
+      if (v) pYes += s.probability;
+    }
+  } else {
+    for (const s of scored) {
+      const v = cachedValue(s.character, qid);
+      if (v === null) continue;
+      pKnown += s.probability;
+      if (v) pYes += s.probability;
+    }
   }
   if (pKnown < 0.05) return -1;
   const ratio = pYes / pKnown;
@@ -85,20 +123,34 @@ function nextStep(characters, state) {
   const top = scored[0];
   const second = scored[1] || { probability: 0 };
 
+  // «نعم» صريحة على السؤال المميز الفريد تأكيد كامل بذاته: لا يملكه إلا صاحبه،
+  // فلا نطلب بعده تأكيداً ثانياً قد لا يتبقى له مجال (حادثة حميدتي: سؤال 30 ثم استسلام)
+  const sigYes = state.sigYesFor === top.character.slug;
   const confirmed = state.confirmationFor === top.character.slug &&
     (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired;
   const margin = top.probability - second.probability;
-  const canAnnounce = answers.length >= CONFIG.minQuestions && confirmed && (
-    (top.probability >= CONFIG.announceProbability && margin >= CONFIG.announceMargin) ||
-    (state.sigConfirmedFor === top.character.slug &&
-      top.probability >= CONFIG.sigAnnounceProbability && margin >= CONFIG.sigAnnounceMargin)
+  const canAnnounce = answers.length >= CONFIG.minQuestions && (
+    (confirmed && (
+      (top.probability >= CONFIG.announceProbability && margin >= CONFIG.announceMargin) ||
+      (state.sigConfirmedFor === top.character.slug &&
+        top.probability >= CONFIG.sigAnnounceProbability && margin >= CONFIG.sigAnnounceMargin)
+    )) ||
+    // «نعم» المميزة في السؤال الأخير: لا مجال لتأكيد إضافي، فتعلن وحدها بعتبة عالية
+    (sigYes && answers.length >= CONFIG.maxQuestions &&
+      top.probability >= CONFIG.sigYesProbability && margin >= CONFIG.sigYesMargin) ||
+    // يقين ساحق من مجموع الإجابات يعلن ولو أخطأ اللاعب في سؤال تأكيدي واحد
+    (top.probability >= 0.995 && margin >= 0.98)
   );
   if (canAnnounce) return { type: 'announce', character: top.character, scored };
   if (answers.length >= CONFIG.maxQuestions) return { type: 'give_up', scored };
 
   // مرحلة التأكيد الصامت: أسئلة تفرّق المتصدر عن أقرب منافسيه
   const inConfirmation =
-    answers.length >= 6 && top.probability >= CONFIG.confirmationTrigger &&
+    answers.length >= 6 &&
+    (top.probability >= CONFIG.confirmationTrigger ||
+      // احتياطي أخير: لا نترك السؤال المميز للمتصدر حتى السؤال 30
+      (answers.length >= 26 && top.probability >= 0.35 && top.character.sig &&
+        !asked.has('sig:' + top.character.slug))) &&
     answers.length >= (state.cooldownUntil || 0) &&
     !(state.confirmationFor === top.character.slug && (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired);
   if (inConfirmation) {
@@ -152,12 +204,12 @@ function nextStep(characters, state) {
     pool = QUESTIONS.filter((q) => q.stage === 'detail' && !asked.has(q.id));
   }
   let ranked = pool
-    .map((q) => ({ q, gain: infoGain(scored, q.id) * knowability(q.id) * (q.id.startsWith('trait_') ? 1.2 : 1) }))
+    .map((q) => ({ q, gain: infoGain(scored, q.id, characters) * knowability(q.id) * (q.id.startsWith('trait_') ? 1.2 : 1) }))
     .filter((x) => x.gain >= 0)
     .sort((a, b) => b.gain - a.gain);
   if (!ranked.length) {
     ranked = QUESTIONS.filter((q) => q.stage === 'detail' && !asked.has(q.id))
-      .map((q) => ({ q, gain: infoGain(scored, q.id) * knowability(q.id) }))
+      .map((q) => ({ q, gain: infoGain(scored, q.id, characters) * knowability(q.id) }))
       .filter((x) => x.gain >= 0)
       .sort((a, b) => b.gain - a.gain);
   }
@@ -193,9 +245,10 @@ function nextStep(characters, state) {
 // تحديث حالة التأكيد بعد إجابة على سؤال تأكيدي
 function applyAnswer(characters, state, questionId, answer) {
   const answers = [...(state.answers || []), { questionId, answer }];
-  let { confirmationFor, confirmationMatches, sigConfirmedFor, confirmationAttempts, cooldownUntil } = state;
+  let { confirmationFor, confirmationMatches, sigConfirmedFor, sigYesFor, confirmationAttempts, cooldownUntil } = state;
   if (questionId.startsWith('sig:') && (answer === 'yes' || answer === 'probably_yes')) {
     sigConfirmedFor = questionId.slice(4);
+    if (answer === 'yes') sigYesFor = questionId.slice(4);
   }
   if (state.pendingConfirmationFor) {
     const target = characters.find((c) => c.slug === state.pendingConfirmationFor);
@@ -217,7 +270,7 @@ function applyAnswer(characters, state, questionId, answer) {
     }
     if ((confirmationMatches || 0) >= CONFIG.confirmationsRequired) confirmationAttempts = 0;
   }
-  return { answers, confirmationFor, confirmationMatches, sigConfirmedFor, confirmationAttempts, cooldownUntil, pendingConfirmationFor: null };
+  return { answers, confirmationFor, confirmationMatches, sigConfirmedFor, sigYesFor, confirmationAttempts, cooldownUntil, pendingConfirmationFor: null };
 }
 
 module.exports = { nextStep, applyAnswer, scoreCharacters, infoGain, CONFIG, ANSWER_VALUE };

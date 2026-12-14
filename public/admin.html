@@ -6,63 +6,130 @@
 <title>مراجعة الشخصيات — منو ده؟</title>
 <link rel="stylesheet" href="styles.css">
 <style>
-  .card { width: min(760px, 100%); text-align: right; }
-  .item { border: 1px solid #e4e7ec; border-radius: 16px; padding: 16px; margin: 14px 0; }
-  .item img { width: 110px; height: 110px; object-fit: cover; border-radius: 14px; float: left; }
-  .meta { color: #667085; font-size: .92rem; line-height: 1.8; }
-  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; clear: both; margin-top: 12px; }
-  textarea { width: 100%; font: inherit; border-radius: 10px; border: 1px solid #d0d5dd; padding: 8px; }
+  body { place-items: start center; }
+  .card { width: min(560px, 100%); text-align: right; padding: 22px 18px; }
+  .card h1 { font-size: 1.55rem; }
+  .item { border: 1px solid #e4e7ec; border-radius: 18px; padding: 16px; margin: 14px 0; overflow: hidden; }
+  .head { display: flex; gap: 14px; align-items: center; }
+  .head img { width: 84px; height: 84px; object-fit: cover; border-radius: 16px; flex: none; background: #eef2f7; }
+  .head h3 { margin: 0 0 4px; font-size: 1.2rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .field-line { color: #667085; margin: 0; font-size: .95rem; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
+  .fact { background: #f8f9fb; border-radius: 12px; padding: 8px 12px; font-size: .92rem; }
+  .fact b { display: block; color: #98a2b3; font-size: .78rem; font-weight: 600; margin-bottom: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .chip { background: #fff8e6; border: 1px solid #e8d9ae; color: #6b5a1e;
+          border-radius: 999px; padding: 3px 11px; font-size: .85rem; }
+  .summary { color: #445; line-height: 1.8; font-size: .95rem; margin: 10px 0 0; overflow-wrap: anywhere; }
+  .source { margin: 10px 0 0; font-size: .92rem; }
+  .source a { color: #2878e8; text-decoration: none; font-weight: 600; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: #667085; font-size: .92rem; padding: 6px 0; }
+  textarea { width: 100%; font: inherit; font-size: .9rem; border-radius: 12px;
+             border: 1px solid #d0d5dd; padding: 10px; direction: ltr; text-align: left; }
+  .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 14px; }
+  button.reject { border-color: #f0c6c0; color: #b42318; background: #fff7f6; }
+  .empty { text-align: center; color: #667085; padding: 24px 0; }
 </style>
 </head>
 <body>
 <main class="card">
   <h1>مراجعة الشخصيات المتعلمة</h1>
-  <p class="lead">الشخصيات دي كتبها لاعبون وبحث عنها النظام. راجع الاسم والصورة والمصدر والصفات قبل الاعتماد، فلا تدخل اللعب إلا بعد اعتمادك.</p>
+  <p class="lead">شخصيات كتبها لاعبون وبحث عنها النظام. راجع الاسم والصورة والمصدر والصفات، فلا تدخل اللعب إلا بعد اعتمادك.</p>
   <div id="list">جارٍ التحميل…</div>
 </main>
 <script>
+const FIELDS = {"singer": "الغناء", "football": "كرة القدم", "writer": "الأدب والشعر", "politics": "السياسة والحكم", "acting": "التمثيل والكوميديا", "media": "الإعلام والصحافة", "religion": "الدين والتصوف", "society": "المجتمع والعلم والأعمال", "sport": "رياضات أخرى غير كرة القدم"};
+const TRAIT_LABELS = {"oud": "تغنّي بمصاحبة العود", "national": "للشخصية أعمال وطنية مشهورة", "heritage": "تغنّي أغاني تراثية", "hakiba": "تنتمي لجيل أغاني الحقيبة", "modern": "أسلوب الغنائي حديث/شبابي", "daluka": "يرتبط غناء بالدلوكة", "tambour": "تغنّي بمصاحبة الطنبور", "composer": "تلحّن أعمالها بنفسها", "pioneer": "تُعدّ من الروّاد الأوائل في مجالها", "nickname": "للشخصية لقب مشهور يعرفها به الجمهور", "diaspora": "عاشت فترة طويلة خارج السودان", "social": "شهرة مرتبطة بالسوشيال ميديا", "hilal": "يرتبط اسم بنادي الهلال", "merrikh": "يرتبط اسم بنادي المريخ", "national_team": "لعبت للمنتخب الوطني", "striker": "مهاجم", "midfielder": "لاعب وسط", "defender": "مدافع", "goalkeeper": "حارس مرمى", "captain": "حملت شارة الكابتن", "abroad": "احترفت خارج السودان", "poet": "شاعر/شاعرة", "novelist": "كتبت روايات مشهورة", "dialect": "تكتب بالعامية السودانية", "professor": "أستاذ جامعي", "english": "تكتب بالإنجليزية", "playwright": "كتبت للمسرح", "journalist": "تعمل في الصحافة", "president": "تولّت رئاسة الدولة", "pm": "تولّت رئاسة الحكومة", "minister": "تولّت منصباً وزارياً", "military": "للشخصية خلفية عسكرية", "army_chief": "قائد للجيش", "rsf": "ترتبط بقوات الدعم السريع", "army": "من قيادات الجيش", "coup": "وصلت للحكم بانقلاب عسكري", "party": "ترتبط بحزب سياسي", "islamist": "تنتمي للتيار الإسلامي", "leftist": "تنتمي لليسار", "ansar": "ترتبط بطائفة الأنصار", "rebel": "قادت حركة مسلحة", "governor": "تولّت منصب والي", "vice_president": "تولّت منصب نائب رئيس", "diplomat": "عملت في السلك الدبلوماسي", "economist": "خبير اقتصادي", "parliament": "دخلت البرلمان", "women": "عُرفت بالدفاع عن قضايا المرأة", "comedian": "كوميدية", "theatre": "تعمل في المسرح", "tv": "تظهر في التلفزيون", "actor": "ممثل/ممثلة", "actress": "ممثلة", "director": "تعمل في الإخراج", "columnist": "تكتب عموداً صحفياً", "radio": "تعمل في الإذاعة", "presenter": "تقدّم برامج", "sufi": "صوفية", "sheikh": "تُلقّب بالشيخ", "madah": "عُرفت بالمدائح النبوية", "qadiriyya": "تنتمي للطريقة القادرية", "khatmiyya": "تنتمي للطريقة الختمية", "burhaniyya": "تنتمي للطريقة البرهانية", "scholar": "عالم دين", "imam": "إمام مسجد", "preacher": "داعية", "salafi": "تنتمي للتيار السلفي", "education": "عُرفت بخدمة التعليم", "doctor": "طبيب/طبيبة", "union": "قادت عملاً نقابياً", "activist": "عُرفت بالنشاط العام/الثوري", "businessman": "رجل/سيدة أعمال", "football_admin": "أدارت نادي كرة قدم", "historian": "مؤرخ", "writer": "للشخصية مؤلفات منشورة", "athletics": "من ألعاب القوى", "olympic": "شاركت في الأولمبياد", "medal": "نالت ميدالية أولمبية", "world_champion": "نالت بطولة عالم", "retired": "اعتزلت أو توقفت عن نشاطها الأساسي", "current": "تشغل منصباً رسمياً حالياً", "orchestra": "تغنّي مع فرقة موسيقية", "radio_songs": "بُثّت أغاني عبر إذاعة أم درمان في عصرها الذهبي", "album": "أصدرت ألبومات غنائية مسجلة", "wedding_singer": "اشتهرت بالغناء في حفلات الأعراس والمناسبات", "aghani_program": "شاركت في برنامج «أغاني وأغاني»", "love_songs": "اشتهرت بأغاني عاطفية", "fusha_songs": "غنّت قصائد بالفصحى", "lyricist": "تكتب كلمات أغانيها", "madih_singer": "تغنّي المديح النبوي أيضاً", "folk_region": "ترتبط أغاني بتراث منطقة سودانية محددة", "revolutionary": "للشخصية أعمال حماسية/ثورية مشهورة", "winger": "جناح هجومي", "fullback": "ظهير", "centre_back": "قلب دفاع", "defensive_mid": "لاعب ارتكاز دفاعي", "playmaker": "صانع ألعاب", "centre_forward": "رأس حربة صريح", "continental_club": "لعبت مع ناديها في بطولات أفريقيا للأندية", "league_title": "فازت بالدوري السوداني الممتاز", "both_clubs": "لعبت للهلال والمريخ معاً", "afcon": "شاركت في كأس أمم أفريقيا", "national_captain": "حملت شارة كابتن المنتخب الوطني", "current_player": "ما زالت تلعب حالياً", "libya_pro": "احترفت في الدوري الليبي", "african_title": "فازت ببطولة أفريقية للأندية", "diwan": "صدر للشخصية ديوان شعر", "short_stories": "كتبت قصصاً قصيرة", "literary_prize": "نالت جائزة أدبية عربية أو عالمية", "translated": "تُرجمت أعمال إلى لغات أخرى", "political_poetry": "عُرف شعر بالطابع السياسي/الوطني", "sufi_poetry": "في شعر نَفَس صوفي واضح", "fusha_poetry": "تكتب الشعر بالفصحى", "arab_publishing": "نُشرت أعمال خارج السودان", "foreign_minister": "تولّت وزارة الخارجية", "defence_minister": "تولّت وزارة الدفاع", "party_leader": "قادت حزباً سياسياً", "umma_party": "ترتبط بحزب الأمة", "ncp": "ارتبطت بالمؤتمر الوطني", "transitional_gov": "شاركت في حكومة انتقالية بعد ثورة", "war2023": "طرف قيادي في حرب 2023", "elected_office": "وصلت إلى منصبها بانتخابات ديمقراطية", "overthrown": "أُطيح ببانقلاب أو ثورة", "sovereign_council": "كانت عضواً في مجلس السيادة", "security_chief": "تولّت إدارة جهاز الأمن والمخابرات", "darfur_link": "ترتبط بدارفور ارتباطاً مباشراً", "radio_drama": "عملت في الدراما الإذاعية", "tv_series": "شاركت في مسلسلات تلفزيونية", "youtube_comedy": "تقدّم محتوى كوميدياً على يوتيوب/السوشيال", "serious_drama": "عُرفت بأدوار درامية جادة", "fixed_character": "اشتهرت بشخصية كوميدية ثابتة", "editor_in_chief": "ترأست تحرير صحيفة", "talk_show": "قدّمت برنامجاً حوارياً تلفزيونياً", "correspondent": "عملت مراسلة لقناة عربية", "media_founder": "أسست صحيفة أو قناة", "sports_media": "بدأت من الإعلام الرياضي", "tariqa_founder": "أسست طريقة صوفية", "tomb_shrine": "للشخصية قبة/ضريح مشهور يُزار", "friday_preacher": "عُرفت بخطب الجمعة", "online_lectures": "تنتشر محاضرات على السوشيال ميديا", "ansar_sunna": "ترتبط بجماعة أنصار السنة", "khalifa": "خليفة/مرشد طريقة صوفية", "company_founder": "أسست شركة أو مجموعة أعمال", "club_president": "ترأست نادي كرة قدم", "executed": "أُعدمت", "communist_leader": "كانت من قيادات الحزب الشيوعي", "protest2019": "برزت في ثورة ديسمبر 2018", "human_rights": "عُرفت بالدفاع عن حقوق الإنسان", "un_role": "شغلت منصباً في الأمم المتحدة أو منظماتها", "industry": "ارتبطت أعمال بالصناعة", "middle_distance": "تخصصت في سباقات 400/800 متر", "high_jump": "تخصصت في الوثب العالي", "african_games_gold": "نالت ذهبية الألعاب الأفريقية", "world_championship": "شاركت في بطولة العالم لألعاب القوى", "national_record": "تحمل رقماً قياسياً سودانياً في تخصصها", "prison": "سُجنت بسبب مواقفها أو نشاطها", "race800": "تخصصت في سباق 800 متر", "race400": "تخصصت في سباق 400 متر", "abroad_now": "تقيم حالياً خارج السودان"};
+const ERAS = { old: 'قبل 1970', mid: '1970 – 1999', new: 'بعد 2000' };
+const REGIONS = { north: 'الشمال', central: 'الوسط والعاصمة', east: 'الشرق', west: 'الغرب (دارفور/كردفان)', south: 'الجنوب والنيل الأزرق', unknown: 'غير معروفة' };
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
 async function load() {
   const res = await fetch('/api/admin/pending');
   const data = await res.json();
   const list = document.getElementById('list');
+  list.innerHTML = '';
   if (!data.pending || !data.pending.length) {
-    list.innerHTML = '<p class="lead">لا توجد شخصيات بانتظار المراجعة.</p>';
+    list.appendChild(el('p', 'empty', 'لا توجد شخصيات بانتظار المراجعة.'));
     return;
   }
-  list.innerHTML = '';
   for (const c of data.pending) {
-    const div = document.createElement('div');
-    div.className = 'item';
-    div.innerHTML = `
-      <img src="${c.photoUrl || 'default-avatar.svg'}" alt="">
-      <h3></h3>
-      <p class="meta"></p>
-      <label>تعديل الصفات (JSON اختياري: field, male, alive, era, region, traits, sig, photoUrl)</label>
-      <textarea rows="3" placeholder='{"traits":["oud","nickname"]}'></textarea>
-      <div class="actions">
-        <button class="primary approve">اعتماد وإدخال اللعب</button>
-        <button class="reject">رفض</button>
-      </div>`;
-    div.querySelector('h3').textContent = c.name;
-    div.querySelector('.meta').textContent =
-      `المجال: ${c.field} | حي: ${c.alive ? 'نعم' : 'لا'} | العصر: ${c.era} | المنطقة: ${c.region}` +
-      ` | الثقة: ${c.confidence ?? '-'} | الصفات: ${(c.traits || []).join(', ') || '-'}` +
-      ` | المصادر: ${(c.sources || []).join(' ')} | ${c.summary || ''}`;
-    div.querySelector('.approve').addEventListener('click', async () => {
+    const item = el('section', 'item');
+
+    const head = el('div', 'head');
+    const img = el('img'); img.src = c.photoUrl || 'default-avatar.svg'; img.alt = '';
+    img.onerror = () => { img.src = 'default-avatar.svg'; };
+    const titleBox = el('div');
+    titleBox.appendChild(el('h3', null, c.name));
+    titleBox.appendChild(el('p', 'field-line', FIELDS[c.field] || c.field));
+    head.append(img, titleBox);
+    item.appendChild(head);
+
+    const facts = el('div', 'facts');
+    const fact = (label, value) => {
+      const f = el('div', 'fact'); f.append(el('b', null, label), document.createTextNode(value)); return f;
+    };
+    facts.append(
+      fact('الحالة', c.alive ? 'على قيد الحياة' : 'متوفاة'),
+      fact('الجنس', c.male ? 'رجل' : 'امرأة'),
+      fact('عصر الشهرة', ERAS[c.era] || c.era),
+      fact('المنطقة', REGIONS[c.region] || c.region),
+    );
+    if (c.confidence != null) facts.appendChild(fact('ثقة البحث', Math.round(c.confidence * 100) + '٪'));
+    item.appendChild(facts);
+
+    const traits = (c.traits || []).filter((t) => TRAIT_LABELS[t]);
+    if (traits.length) {
+      const chips = el('div', 'chips');
+      for (const t of traits) chips.appendChild(el('span', 'chip', TRAIT_LABELS[t]));
+      item.appendChild(chips);
+    }
+    if (c.sig) item.appendChild(el('p', 'summary', 'السؤال المميز: ' + c.sig));
+    if (c.summary) item.appendChild(el('p', 'summary', c.summary));
+    for (const url of (c.sources || [])) {
+      const p = el('p', 'source');
+      const a = el('a', null, 'المصدر ↗');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      p.appendChild(a);
+      item.appendChild(p);
+    }
+
+    const details = el('details');
+    details.appendChild(el('summary', null, 'تعديل متقدم (JSON)'));
+    const area = el('textarea'); area.rows = 3;
+    area.placeholder = '{"traits":["nickname"]}';
+    details.appendChild(area);
+    item.appendChild(details);
+
+    const actions = el('div', 'actions');
+    const approve = el('button', 'primary', 'اعتماد وإدخال اللعب');
+    const reject = el('button', 'reject', 'رفض');
+    approve.addEventListener('click', async () => {
       let edit = null;
-      const raw = div.querySelector('textarea').value.trim();
+      const raw = area.value.trim();
       if (raw) { try { edit = JSON.parse(raw); } catch { alert('JSON غير صالح'); return; } }
+      approve.disabled = reject.disabled = true;
       await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ edit }),
       });
       load();
     });
-    div.querySelector('.reject').addEventListener('click', async () => {
+    reject.addEventListener('click', async () => {
+      approve.disabled = reject.disabled = true;
       await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/reject`, { method: 'POST' });
       load();
     });
-    list.appendChild(div);
+    actions.append(approve, reject);
+    item.appendChild(actions);
+    list.appendChild(item);
   }
 }
 load();

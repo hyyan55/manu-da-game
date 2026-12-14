@@ -32,6 +32,36 @@ test('إجابات مثالية: إعلان صحيح لشخصيات من مجا�
   }
 });
 
+test('انحدار حميدتي: إعلان سريع، و«نعم» المميزة في السؤال 30 تعلن لا تستسلم', () => {
+  const target = characters.find((c) => c.name === 'محمد حمدان دقلو حميدتي');
+  const { step, questions } = playPerfect(target);
+  assert.strictEqual(step.type, 'announce');
+  assert.strictEqual(step.character.slug, target.slug);
+  assert.ok(questions <= 12, 'أسئلة=' + questions);
+
+  // إعادة إنتاج حادثة الهاتف: السؤال المميز يصل أخيراً (30) والإجابة نعم
+  const { QUESTIONS } = require('../src/questions');
+  let state = { answers: [], confirmationFor: null, confirmationMatches: 0 };
+  for (const [q, a] of [['alive', 'yes'], ['male', 'yes'], ['field_politics', 'yes'],
+                        ['trait_rsf', 'yes'], ['trait_war2023', 'yes']]) {
+    state.pendingConfirmationFor = null;
+    state = engine.applyAnswer(characters, state, q, a);
+  }
+  const used = new Set(state.answers.map((a) => a.questionId));
+  for (const q of QUESTIONS) {
+    if (state.answers.length >= 29) break;
+    if (used.has(q.id)) continue;
+    state.pendingConfirmationFor = null;
+    state = engine.applyAnswer(characters, state, q.id, 'dont_know');
+  }
+  state.pendingConfirmationFor = target.slug;
+  state = engine.applyAnswer(characters, state, 'sig:' + target.slug, 'yes');
+  assert.strictEqual(state.answers.length, 30);
+  const last = engine.nextStep(characters, state);
+  assert.strictEqual(last.type, 'announce', 'استسلم بعد نعم المميزة في السؤال 30');
+  assert.strictEqual(last.character.slug, target.slug);
+});
+
 test('محاكاة لاعب واقعي (جولتان لكل شخصية)', async () => {
   const { simulate } = await import('../scripts/simulate.mjs');
   const r = simulate(2);

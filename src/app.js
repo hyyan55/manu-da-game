@@ -125,7 +125,9 @@ function createApp({ store, gemini, wiki }) {
       const result = await learnCharacter({ store, wiki, gemini }, req.body?.name);
       const messages = {
         invalid_name: 'الاسم غير صالح',
-        already_known: 'الشخصية دي موجودة عندي أصلاً',
+        already_known: result.character
+          ? `الشخصية دي موجودة عندي أصلاً: ${result.character.name}`
+          : 'الشخصية دي موجودة عندي أصلاً',
         not_found: 'ما لقيت معلومات موثقة عن الاسم ده',
         pending_review: 'شكراً! حأتعلم الشخصية دي وأضيفها بعد المراجعة',
       };
