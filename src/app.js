@@ -77,7 +77,7 @@ function createApp({ store, gemini, wiki }) {
 
   app.post('/api/sessions', playLimit, async (req, res, next) => {
     try {
-      const state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null };
+      const state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null, excludedSlugs: [] };
       const session = await store.createSession(state);
       const step = await advance({ ...session, state });
       res.json({ sessionId: session.id, ...step });
@@ -110,7 +110,8 @@ function createApp({ store, gemini, wiki }) {
         return res.status(404).json({ error: 'nothing_to_undo' });
       }
       const characters = await approvedCharacters();
-      let state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null };
+      let state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null,
+        excludedSlugs: session.state.excludedSlugs || [], lastRejectAt: session.state.lastRejectAt || 0 };
       for (const a of session.state.answers.slice(0, -1)) {
         state.pendingConfirmationFor = a.confirmationFor || null;
         state = engine.applyAnswer(characters, state, a.questionId, a.answer);
@@ -118,6 +119,31 @@ function createApp({ store, gemini, wiki }) {
       }
       const step = await advance({ ...session, state });
       res.json({ sessionId: session.id, ...step });
+    } catch (e) { next(e); }
+  });
+
+  // «صح!»: اللاعب أكّد الإعلان، تنتهي الجولة
+  app.post('/api/sessions/:id/confirm-announce', playLimit, async (req, res, next) => {
+    try {
+      const session = await store.getSession(req.params.id);
+      if (!session || session.status !== 'announced') {
+        return res.status(404).json({ error: 'no_announcement' });
+      }
+      await store.updateSession(session.id, { status: 'finished' });
+      res.json({ ok: true, type: 'confirmed' });
+    } catch (e) { next(e); }
+  });
+
+  // «غلط، كمّل»: استبعد الشخصية المعلنة وواصل الأسئلة من حيث توقفنا
+  app.post('/api/sessions/:id/reject-announce', playLimit, async (req, res, next) => {
+    try {
+      const session = await store.getSession(req.params.id);
+      if (!session || session.status !== 'announced' || !session.announced_slug) {
+        return res.status(404).json({ error: 'no_announcement' });
+      }
+      const state = engine.rejectAnnouncement(session.state, session.announced_slug);
+      const step = await advance({ ...session, state });
+      res.json({ sessionId: session.id, continued: true, ...step });
     } catch (e) { next(e); }
   });
 

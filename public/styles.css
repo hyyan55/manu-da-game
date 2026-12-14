@@ -1,4 +1,4 @@
-/* منو ده؟ — واجهة حديثة v3 */
+/* منو ده؟ — واجهة حديثة v4 */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 body {
@@ -52,7 +52,8 @@ body[data-mood="welcome"] .m-welcome,
 body[data-mood="thinking"] .m-thinking,
 body[data-mood="unsure"] .m-unsure,
 body[data-mood="happy"] .m-happy,
-body[data-mood="sad"] .m-sad { opacity: 1; }
+body[data-mood="sad"] .m-sad,
+body[data-mood="sorry"] .m-sorry { opacity: 1; }
 body[data-mood="welcome"] .arm-wave { opacity: 1; animation: wave 1.6s ease-in-out infinite; }
 @keyframes wave { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-13deg); } }
 body[data-mood="thinking"] .chin-hand { opacity: 1; }
@@ -144,3 +145,16 @@ input::placeholder { color: #7e95ba; }
   .question { font-size: 1.28rem; min-height: 2.1em; }
   button { min-height: 49px; }
 }
+
+/* أزرار الإعلان: صح / غلط كمّل */
+.announce-actions { margin-top: 4px; }
+button.wrong { background: linear-gradient(145deg, #8a3b2e, #6e2b20); border-color: rgba(255,180,160,.4); font-weight: 800; }
+button.wrong:hover { background: linear-gradient(145deg, #9c4636, #7d3325); }
+.announce-actions button.big { min-height: 58px; font-size: 1.15rem; }
+
+/* الاعتذار عند المواصلة بعد إعلان خاطئ */
+body[data-mood="sorry"] .chin-hand { opacity: 1; }
+body[data-mood="sorry"] .brow-r { transform: translateY(-2.5px) rotate(-7deg); transform-origin: 103px 70px; }
+body[data-mood="sorry"] .brow-l { transform: translateY(-2.5px) rotate(7deg); transform-origin: 137px 70px; }
+body[data-mood="sorry"] .pupils { transform: translate(-3px, 2px); }
+body[data-mood="sorry"] .body-bob { animation: none; transform: translateY(2px); }

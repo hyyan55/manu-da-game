@@ -10,6 +10,7 @@ const SPEECH = {
   unsure: 'ما عارف؟ طيب، سؤال تاني',
   happy: 'عرفتها! 🎉',
   sad: 'غلبتني… علّمني هي منو',
+  sorry: 'طيب، خليني أكمّل…',
 };
 function setMood(mood) {
   document.body.dataset.mood = mood;
@@ -39,7 +40,7 @@ function render(step) {
   if (step.type === 'question') {
     $('qnum').textContent = 'السؤال ' + step.questionNumber;
     $('question').textContent = step.text;
-    if (document.body.dataset.mood !== 'unsure') setMood('thinking');
+    if (!['unsure', 'sorry'].includes(document.body.dataset.mood)) setMood('thinking');
     show('question');
   } else if (step.type === 'announce') {
     $('announce-text').textContent = step.message;
@@ -49,6 +50,8 @@ function render(step) {
     img.alt = step.character.name;
     img.onerror = () => { img.onerror = null; img.src = 'default-avatar.svg'; };
     setMood('happy');
+    $('announce-actions').hidden = false;
+    $('btn-again').hidden = true;
     show('announce');
   } else if (step.type === 'give_up') {
     $('learn-msg').textContent = '';
@@ -86,6 +89,21 @@ document.querySelectorAll('[data-answer]').forEach((btn) => {
     render(await api(`/api/sessions/${sessionId}/answer`, { answer: btn.dataset.answer }));
   }));
 });
+$('btn-correct').addEventListener('click', () => guard(async () => {
+  await api(`/api/sessions/${sessionId}/confirm-announce`);
+  $('announce-actions').hidden = true;
+  $('btn-again').hidden = false;
+  setMood('happy');
+}));
+$('btn-wrong').addEventListener('click', () => guard(async () => {
+  setMood('sorry');
+  const step = await api(`/api/sessions/${sessionId}/reject-announce`);
+  render(step);
+  if (step.type === 'question') {
+    setMood('sorry');
+    setTimeout(() => { if (document.body.dataset.screen === 'question') setMood('thinking'); }, 2200);
+  }
+}));
 $('btn-undo').addEventListener('click', () => guard(async () => {
   render(await api(`/api/sessions/${sessionId}/undo`));
 }));

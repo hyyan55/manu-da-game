@@ -10,7 +10,16 @@ const CONFIG = {
   confirmationTrigger: 0.55, confirmationsRequired: 2,
   maxConfirmationAttempts: 4, confirmationCooldown: 3,
   strengthYes: 0.93, strengthProbably: 0.80,
+  // المواصلة بعد إعلان خاطئ: +10 أسئلة لكل إعلان مرفوض، بحد أقصى إجمالي 50
+  extraQuestionsPerReject: 10, absoluteMaxQuestions: 50, minQuestionsAfterReject: 2,
 };
+
+// حد الأسئلة الفعلي للجولة: يمتد مع كل إعلان خاطئ يرفضه اللاعب
+function effectiveMaxQuestions(state) {
+  const rejects = (state.excludedSlugs || []).length;
+  return Math.min(CONFIG.absoluteMaxQuestions,
+    CONFIG.maxQuestions + rejects * CONFIG.extraQuestionsPerReject);
+}
 
 // قابلية معرفة اللاعب العادي بالسؤال: نفضّل ما يستطيع الإجابة عنه بثقة
 function knowability(qid) {
@@ -116,9 +125,15 @@ function fieldConfidence(scored) {
  * يعيد: { type:'question', question, candidates:[أسئلة بديلة للذكاء], confirmation:boolean }
  *     أو { type:'announce', character } أو { type:'give_up' }
  */
-function nextStep(characters, state) {
+function nextStep(allCharacters, state) {
   const answers = state.answers || [];
   const asked = new Set(answers.map((a) => a.questionId));
+  // الشخصيات المعلنة خطأً مستبعدة نهائياً من بقية الجولة
+  const excluded = new Set(state.excludedSlugs || []);
+  const characters = excluded.size
+    ? allCharacters.filter((c) => !excluded.has(c.slug)) : allCharacters;
+  if (!characters.length) return { type: 'give_up', scored: [] };
+  const maxQuestions = effectiveMaxQuestions(state);
   const scored = scoreCharacters(characters, answers);
   const top = scored[0];
   const second = scored[1] || { probability: 0 };
@@ -129,27 +144,29 @@ function nextStep(characters, state) {
   const confirmed = state.confirmationFor === top.character.slug &&
     (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired;
   const margin = top.probability - second.probability;
-  const canAnnounce = answers.length >= CONFIG.minQuestions && (
+  const minQuestions = Math.max(CONFIG.minQuestions,
+    (state.lastRejectAt || 0) + (excluded.size ? CONFIG.minQuestionsAfterReject : 0));
+  const canAnnounce = answers.length >= minQuestions && (
     (confirmed && (
       (top.probability >= CONFIG.announceProbability && margin >= CONFIG.announceMargin) ||
       (state.sigConfirmedFor === top.character.slug &&
         top.probability >= CONFIG.sigAnnounceProbability && margin >= CONFIG.sigAnnounceMargin)
     )) ||
     // «نعم» المميزة في السؤال الأخير: لا مجال لتأكيد إضافي، فتعلن وحدها بعتبة عالية
-    (sigYes && answers.length >= CONFIG.maxQuestions &&
+    (sigYes && answers.length >= maxQuestions &&
       top.probability >= CONFIG.sigYesProbability && margin >= CONFIG.sigYesMargin) ||
     // يقين ساحق من مجموع الإجابات يعلن ولو أخطأ اللاعب في سؤال تأكيدي واحد
     (top.probability >= 0.995 && margin >= 0.98)
   );
   if (canAnnounce) return { type: 'announce', character: top.character, scored };
-  if (answers.length >= CONFIG.maxQuestions) return { type: 'give_up', scored };
+  if (answers.length >= maxQuestions) return { type: 'give_up', scored };
 
   // مرحلة التأكيد الصامت: أسئلة تفرّق المتصدر عن أقرب منافسيه
   const inConfirmation =
     answers.length >= 6 &&
     (top.probability >= CONFIG.confirmationTrigger ||
       // احتياطي أخير: لا نترك السؤال المميز للمتصدر حتى السؤال 30
-      (answers.length >= 26 && top.probability >= 0.35 && top.character.sig &&
+      (answers.length >= maxQuestions - 4 && top.probability >= 0.35 && top.character.sig &&
         !asked.has('sig:' + top.character.slug))) &&
     answers.length >= (state.cooldownUntil || 0) &&
     !(state.confirmationFor === top.character.slug && (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired);
@@ -188,7 +205,7 @@ function nextStep(characters, state) {
       };
     }
     // لا أسئلة تأكيد متبقية: إن كان اليقين كافياً أعلن، وإلا أكمل عادياً
-    if (answers.length >= CONFIG.minQuestions && top.probability >= CONFIG.announceProbability) {
+    if (answers.length >= minQuestions && top.probability >= CONFIG.announceProbability) {
       return { type: 'announce', character: top.character, scored };
     }
   }
@@ -217,7 +234,7 @@ function nextStep(characters, state) {
     // نفدت الأسئلة العامة: اسأل المميز لأقرب المرشحين قبل الاستسلام
     const sigLeft = scored.slice(0, 5)
       .filter((s) => s.character.sig && !asked.has('sig:' + s.character.slug));
-    if (sigLeft.length && answers.length < CONFIG.maxQuestions) {
+    if (sigLeft.length && answers.length < maxQuestions) {
       const s = sigLeft[0];
       return {
         type: 'question', confirmation: true, confirmationFor: s.character.slug,
@@ -231,7 +248,7 @@ function nextStep(characters, state) {
     const confirmedNow = state.confirmationFor === top.character.slug &&
       (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired;
     if (top.probability >= CONFIG.announceProbability &&
-        (answers.length >= CONFIG.minQuestions || confirmedNow)) {
+        (answers.length >= minQuestions || confirmedNow)) {
       return { type: 'announce', character: top.character, scored };
     }
     return { type: 'give_up', scored };
@@ -270,7 +287,22 @@ function applyAnswer(characters, state, questionId, answer) {
     }
     if ((confirmationMatches || 0) >= CONFIG.confirmationsRequired) confirmationAttempts = 0;
   }
-  return { answers, confirmationFor, confirmationMatches, sigConfirmedFor, sigYesFor, confirmationAttempts, cooldownUntil, pendingConfirmationFor: null };
+  return { ...state, answers, confirmationFor, confirmationMatches, sigConfirmedFor, sigYesFor, confirmationAttempts, cooldownUntil, pendingConfirmationFor: null, pendingQuestionId: null };
 }
 
-module.exports = { nextStep, applyAnswer, scoreCharacters, infoGain, CONFIG, ANSWER_VALUE };
+// اللاعب رفض الإعلان («غلط، كمّل»): استبعد المعلنة نهائياً، أعد ضبط التأكيد،
+// وامدد حد الأسئلة، وواصل من نفس الإجابات دون تكرار أي سؤال
+function rejectAnnouncement(state, slug) {
+  const excludedSlugs = [...new Set([...(state.excludedSlugs || []), slug])];
+  return {
+    ...state,
+    excludedSlugs,
+    lastRejectAt: (state.answers || []).length,
+    confirmationFor: null, confirmationMatches: 0, confirmationAttempts: 0,
+    cooldownUntil: 0, pendingConfirmationFor: null, pendingQuestionId: null,
+    sigConfirmedFor: state.sigConfirmedFor === slug ? null : state.sigConfirmedFor,
+    sigYesFor: state.sigYesFor === slug ? null : state.sigYesFor,
+  };
+}
+
+module.exports = { nextStep, applyAnswer, rejectAnnouncement, effectiveMaxQuestions, scoreCharacters, infoGain, CONFIG, ANSWER_VALUE };

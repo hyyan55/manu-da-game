@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body data-screen="start" data-mood="welcome">
 <div class="bg" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
@@ -23,85 +23,130 @@
       <svg viewBox="0 0 240 250" role="img">
         <defs>
           <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#a06a42"/><stop offset="1" stop-color="#7d4f2c"/>
+            <stop offset="0" stop-color="#9c6a44"/><stop offset=".55" stop-color="#86582f"/><stop offset="1" stop-color="#71471f"/>
           </linearGradient>
           <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#e9dfc9"/>
+            <stop offset="0" stop-color="#fdfaf0"/><stop offset="1" stop-color="#e2d5b8"/>
+          </linearGradient>
+          <linearGradient id="vest" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2c3e5e"/><stop offset="1" stop-color="#16233c"/>
           </linearGradient>
           <linearGradient id="turban" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3dcc9"/>
+            <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f0e9d6"/><stop offset="1" stop-color="#d9cdae"/>
+          </linearGradient>
+          <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8e4da"/><stop offset=".5" stop-color="#c9c2b2"/><stop offset="1" stop-color="#a49a86"/>
           </linearGradient>
         </defs>
-        <ellipse class="shadow" cx="120" cy="238" rx="72" ry="9" fill="rgba(0,0,0,.28)"/>
+        <ellipse class="shadow" cx="120" cy="240" rx="74" ry="8" fill="rgba(0,0,0,.3)"/>
         <g class="body-bob">
-          <!-- arms -->
-          <path class="arm arm-r" d="M72 158 Q44 178 40 208 Q52 216 62 206 Q68 186 84 172Z" fill="url(#cloth)" stroke="#cbbd9c" stroke-width="2.5"/>
-          <circle cx="48" cy="210" r="10" fill="url(#skin)"/>
+          <!-- الذراع اليسرى مرتاحة -->
+          <path d="M74 158 Q46 176 40 210 Q54 220 64 208 Q70 188 86 174Z" fill="url(#cloth)" stroke="#b7a67f" stroke-width="2.2"/>
+          <path d="M44 204 Q54 212 64 204" fill="none" stroke="#c9b98f" stroke-width="2.4"/>
+          <path d="M40 210 q-4 12 6 15 q11 3 15-6 q3-9-5-13 q-10-4-16 4Z" fill="url(#skin)"/>
+          <path d="M46 214 q2 7 7 8 M53 212 q2 7 6 8" fill="none" stroke="#5f3c1e" stroke-width="1.8" stroke-linecap="round"/>
+          <!-- ذراع التلويح -->
           <g class="arm-wave">
-            <path d="M168 156 Q198 140 206 112 Q196 104 186 112 Q176 132 156 144Z" fill="url(#cloth)" stroke="#cbbd9c" stroke-width="2.5"/>
-            <circle cx="202" cy="108" r="11" fill="url(#skin)"/>
-            <path d="M196 98 q-3-10 3-13 M205 97 q1-11 8-12 M212 102 q6-8 11-6" fill="none" stroke="#7d4f2c" stroke-width="4" stroke-linecap="round"/>
+            <path d="M166 156 Q198 142 207 112 Q196 102 185 111 Q175 132 154 144Z" fill="url(#cloth)" stroke="#b7a67f" stroke-width="2.2"/>
+            <path d="M188 114 Q198 120 205 112" fill="none" stroke="#c9b98f" stroke-width="2.4"/>
+            <path d="M193 110 q-6-16 3-20 q4-8 10-4 q7-4 9 4 q7 2 3 11 q4 10-6 15 q-12 5-19-6Z" fill="url(#skin)"/>
+            <path d="M199 92 q-1 9 2 15 M208 90 q0 9 2 15 M215 96 q-2 8-4 13" fill="none" stroke="#5f3c1e" stroke-width="1.8" stroke-linecap="round"/>
           </g>
-          <!-- jalabiya -->
-          <path d="M120 132 Q76 132 64 162 L54 236 Q120 248 186 236 L176 162 Q164 132 120 132Z" fill="url(#cloth)" stroke="#cbbd9c" stroke-width="2.5"/>
-          <path d="M120 140 L120 240" stroke="#d8cba9" stroke-width="3"/>
-          <path d="M96 136 Q120 152 144 136 L138 158 Q120 168 102 158Z" fill="#f3ead6" stroke="#cbbd9c" stroke-width="2"/>
-          <circle cx="120" cy="176" r="3.4" fill="#d5b45c"/><circle cx="120" cy="196" r="3.4" fill="#d5b45c"/><circle cx="120" cy="216" r="3.4" fill="#d5b45c"/>
-          <!-- neck & head -->
-          <rect x="108" y="112" width="24" height="26" rx="9" fill="#7d4f2c"/>
-          <ellipse cx="79" cy="86" rx="9" ry="13" fill="url(#skin)"/>
-          <ellipse cx="161" cy="86" rx="9" ry="13" fill="url(#skin)"/>
-          <path d="M120 34 Q158 34 160 78 Q161 116 138 130 Q120 140 102 130 Q79 116 80 78 Q82 34 120 34Z" fill="url(#skin)"/>
-          <!-- beard -->
-          <path d="M88 104 Q94 130 120 137 Q146 130 152 104 Q146 126 128 130 Q120 132 112 130 Q94 126 88 104Z" fill="#2e2118"/>
-          <!-- turban -->
-          <path d="M74 66 Q70 22 120 18 Q170 22 166 66 Q146 50 120 50 Q94 50 74 66Z" fill="url(#turban)" stroke="#cfc4a8" stroke-width="2.5"/>
-          <path d="M78 52 Q120 34 162 52 M86 38 Q120 26 154 38" fill="none" stroke="#ddd3ba" stroke-width="3" stroke-linecap="round"/>
-          <path class="turban-tail" d="M164 58 Q180 96 170 132 L154 126 Q162 94 156 64Z" fill="url(#turban)" stroke="#cfc4a8" stroke-width="2.5"/>
-          <circle cx="120" cy="30" r="5" fill="#d5b45c"/>
-          <!-- brows -->
-          <g class="brows" stroke="#241812" stroke-width="5" stroke-linecap="round" fill="none">
-            <path class="brow brow-r" d="M92 72 Q103 66 114 71"/>
-            <path class="brow brow-l" d="M126 71 Q137 66 148 72"/>
+          <!-- الجلابية -->
+          <path d="M120 134 Q78 134 65 163 L54 238 Q120 250 186 238 L175 163 Q162 134 120 134Z" fill="url(#cloth)" stroke="#b7a67f" stroke-width="2.2"/>
+          <path d="M84 168 Q80 204 82 236 M156 168 Q160 204 158 236" fill="none" stroke="#d5c6a2" stroke-width="2.4"/>
+          <!-- الصديري الداكن بتطريز ذهبي -->
+          <path d="M86 140 Q102 150 112 168 L108 242 L70 240 Q66 190 74 160 Q78 146 86 140Z" fill="url(#vest)"/>
+          <path d="M154 140 Q138 150 128 168 L132 242 L170 240 Q174 190 166 160 Q162 146 154 140Z" fill="url(#vest)"/>
+          <path d="M86 140 Q102 150 112 168 L108 242 M154 140 Q138 150 128 168 L132 242" fill="none" stroke="#d5b45c" stroke-width="2.6"/>
+          <path d="M92 152 q4 5 0 10 q-4-5 0-10 M148 152 q4 5 0 10 q-4-5 0-10 M90 196 q4 5 0 10 q-4-5 0-10 M150 196 q4 5 0 10 q-4-5 0-10" fill="none" stroke="#d5b45c" stroke-width="1.7" opacity=".85"/>
+          <path d="M120 150 L120 244" stroke="#cbbd9c" stroke-width="2.6"/>
+          <circle cx="120" cy="172" r="3.2" fill="#d5b45c"/><circle cx="120" cy="194" r="3.2" fill="#d5b45c"/><circle cx="120" cy="216" r="3.2" fill="#d5b45c"/>
+          <path d="M98 138 Q120 154 142 138 L136 158 Q120 168 104 158Z" fill="#f6efdc" stroke="#b7a67f" stroke-width="2"/>
+          <!-- الرقبة والأذنان -->
+          <path d="M107 116 h26 l-2 24 q-11 7-22 0Z" fill="#71471f"/>
+          <path d="M107 124 q13 8 26 0 l-1 8 q-12 6-24 0Z" fill="#5f3c1e" opacity=".55"/>
+          <path d="M84 78 q-13 2-11 16 q2 13 13 14 l2-30Z" fill="url(#skin)"/>
+          <path d="M156 78 q13 2 11 16 q-2 13-13 14 l-2-30Z" fill="url(#skin)"/>
+          <path d="M79 86 q-4 7 2 13 M161 86 q4 7-2 13" fill="none" stroke="#5f3c1e" stroke-width="2" stroke-linecap="round"/>
+          <!-- الوجه الناضج -->
+          <path d="M120 36 Q150 36 155 66 Q158 92 150 112 Q140 134 120 140 Q100 134 90 112 Q82 92 85 66 Q90 36 120 36Z" fill="url(#skin)"/>
+          <path d="M86 70 Q84 96 94 114 Q88 92 90 68Z M154 70 Q156 96 146 114 Q152 92 150 68Z" fill="#5f3c1e" opacity=".28"/>
+          <ellipse cx="120" cy="52" rx="26" ry="13" fill="#b98a5c" opacity=".35"/>
+          <!-- تجاعيد الجبهة وخطوط العمر -->
+          <g fill="none" stroke="#5f3c1e" stroke-width="1.7" stroke-linecap="round" opacity=".65">
+            <path d="M98 56 Q120 50 142 56"/>
+            <path d="M102 63 Q120 58 138 63"/>
+            <path d="M92 92 q-5 2-8 6 M148 92 q5 2 8 6"/>
+            <path d="M95 97 q8 5 16 1 M129 98 q8 4 16-1"/>
+            <path d="M104 104 Q100 114 104 121 M136 104 Q140 114 136 121"/>
           </g>
-          <!-- eyes -->
+          <!-- اللحية البيضاء المهذبة -->
+          <path d="M86 88 Q84 122 98 140 Q110 152 120 152 Q130 152 142 140 Q156 122 154 88 Q150 112 140 122 Q132 112 120 112 Q108 112 100 122 Q90 112 86 88Z" fill="url(#beard)"/>
+          <g fill="none" stroke="#8f8672" stroke-width="1.6" stroke-linecap="round" opacity=".8">
+            <path d="M94 108 Q96 128 106 140 M104 118 Q106 136 114 146 M120 124 L120 148 M136 118 Q134 136 126 146 M146 108 Q144 128 134 140"/>
+            <path d="M90 96 Q92 116 100 130 M150 96 Q148 116 140 130"/>
+          </g>
+          <path d="M102 115 Q111 109 120 113 Q129 109 138 115 Q131 121 120 120 Q109 121 102 115Z" fill="url(#beard)" stroke="#9a917c" stroke-width="1.4"/>
+          <!-- العمامة السودانية بطبقات وطيّات -->
+          <path class="turban-tail" d="M158 52 Q178 88 172 134 L154 128 Q162 92 150 60Z" fill="url(#turban)" stroke="#b3a37e" stroke-width="2.2"/>
+          <path d="M162 76 Q168 104 164 128" fill="none" stroke="#cfc2a2" stroke-width="2.2"/>
+          <path d="M72 68 Q66 20 120 14 Q174 20 168 68 Q150 52 120 52 Q90 52 72 68Z" fill="url(#turban)" stroke="#b3a37e" stroke-width="2.4"/>
+          <g fill="none" stroke="#cfc2a2" stroke-width="2.6" stroke-linecap="round">
+            <path d="M76 54 Q120 34 164 54"/>
+            <path d="M82 40 Q120 24 158 40"/>
+            <path d="M94 27 Q120 18 146 27"/>
+            <path d="M74 64 Q120 46 166 64"/>
+          </g>
+          <path d="M84 34 Q92 52 90 64 M156 34 Q148 52 150 64" fill="none" stroke="#e0d5ba" stroke-width="2.2"/>
+          <circle cx="120" cy="24" r="4.6" fill="#d5b45c" stroke="#a8893c" stroke-width="1.4"/>
+          <!-- الحواجب الرمادية الكثيفة -->
+          <g class="brows" stroke="#d8d2c4" stroke-width="5" stroke-linecap="round" fill="none">
+            <path class="brow brow-r" d="M90 72 Q102 65 115 70"/>
+            <path class="brow brow-l" d="M125 70 Q138 65 150 72"/>
+          </g>
+          <g stroke="#8f8672" stroke-width="1.5" stroke-linecap="round" opacity=".7">
+            <path d="M94 70 l5-3 M104 68 l5-2 M136 68 l-5-2 M146 70 l-5-3"/>
+          </g>
+          <!-- العيون الحكيمة -->
           <g class="eyes">
-            <ellipse cx="103" cy="84" rx="9" ry="10" fill="#fff"/>
-            <ellipse cx="137" cy="84" rx="9" ry="10" fill="#fff"/>
+            <path d="M94 84 Q103 76 112 84 Q103 90 94 84Z" fill="#f7f2e8"/>
+            <path d="M128 84 Q137 76 146 84 Q137 90 128 84Z" fill="#f7f2e8"/>
             <g class="pupils">
-              <circle cx="103" cy="85" r="4.6" fill="#20140c"/>
-              <circle cx="137" cy="85" r="4.6" fill="#20140c"/>
-              <circle cx="104.6" cy="83.4" r="1.5" fill="#fff"/>
-              <circle cx="138.6" cy="83.4" r="1.5" fill="#fff"/>
+              <circle cx="103" cy="83.5" r="4" fill="#2a1a0e"/>
+              <circle cx="137" cy="83.5" r="4" fill="#2a1a0e"/>
+              <circle cx="104.4" cy="82" r="1.3" fill="#fff"/>
+              <circle cx="138.4" cy="82" r="1.3" fill="#fff"/>
             </g>
-            <path class="lids" d="M94 84 Q103 76 112 84 M128 84 Q137 76 146 84" fill="none" stroke="#6d4527" stroke-width="2.4" stroke-linecap="round"/>
+            <path class="lids" d="M93 83 Q103 74 113 83 M127 83 Q137 74 147 83" fill="none" stroke="#4c2f16" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M96 91 Q103 95 110 91 M130 91 Q137 95 144 91" fill="none" stroke="#5f3c1e" stroke-width="1.6" opacity=".6"/>
           </g>
-          <!-- nose, cheeks -->
-          <path d="M120 86 Q126 98 119 103 Q115 105 112 103" fill="none" stroke="#6d4527" stroke-width="3" stroke-linecap="round"/>
-          <ellipse class="cheek" cx="92" cy="104" rx="9" ry="5.5" fill="#c97e52" opacity=".55"/>
-          <ellipse class="cheek" cx="148" cy="104" rx="9" ry="5.5" fill="#c97e52" opacity=".55"/>
-          <!-- mouths per mood -->
-          <g fill="none" stroke="#3a2317" stroke-width="4" stroke-linecap="round">
-            <path class="mouth m-welcome" d="M104 112 Q120 126 136 112"/>
-            <path class="mouth m-thinking" d="M108 116 Q120 112 132 116"/>
-            <path class="mouth m-unsure" d="M106 118 Q114 112 122 118 Q130 124 136 117"/>
-            <path class="mouth m-happy" d="M100 110 Q120 134 140 110"/>
-            <path class="mouth m-sad" d="M106 122 Q120 110 134 122"/>
+          <!-- الأنف والخدود -->
+          <path d="M120 84 Q125 96 124 102 Q120 106 114 103" fill="none" stroke="#5f3c1e" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M112 103 q-3 3 1 5 M128 103 q3 3-1 5" fill="none" stroke="#5f3c1e" stroke-width="1.8" stroke-linecap="round"/>
+          <ellipse class="cheek" cx="94" cy="102" rx="8" ry="5" fill="#a9713f" opacity=".5"/>
+          <ellipse class="cheek" cx="146" cy="102" rx="8" ry="5" fill="#a9713f" opacity=".5"/>
+          <!-- الفم حسب الحالة -->
+          <g fill="none" stroke="#4a2c18" stroke-width="3.6" stroke-linecap="round">
+            <path class="mouth m-welcome" d="M106 121 Q120 131 134 121"/>
+            <path class="mouth m-thinking" d="M109 124 Q120 121 131 124"/>
+            <path class="mouth m-unsure" d="M107 126 Q114 121 121 126 Q128 130 133 125"/>
+            <path class="mouth m-happy" d="M102 119 Q120 138 138 119"/>
+            <path class="mouth m-sad" d="M108 129 Q120 120 132 129"/>
+            <path class="mouth m-sorry" d="M108 126 Q120 121 132 126"/>
           </g>
-          <path class="teeth" d="M106 114 Q120 126 134 114 Q120 120 106 114Z" fill="#fff"/>
-          <!-- hand on chin (thinking) -->
+          <path class="teeth" d="M108 123 Q120 133 132 123 Q120 128 108 123Z" fill="#fff"/>
+          <!-- اليد على اللحية عند التفكير -->
           <g class="chin-hand">
-            <path d="M150 196 Q146 160 132 140 L146 130 Q164 154 166 190Z" fill="url(#cloth)" stroke="#cbbd9c" stroke-width="2.5"/>
-            <ellipse cx="136" cy="134" rx="13" ry="10" fill="url(#skin)" transform="rotate(-24 136 134)"/>
-            <path d="M126 130 q10 6 20 2 M128 138 q9 5 18 1" fill="none" stroke="#6d4527" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M152 198 Q148 164 134 146 L148 136 Q166 160 168 192Z" fill="url(#cloth)" stroke="#b7a67f" stroke-width="2.2"/>
+            <path d="M122 140 q-4-12 7-15 q13-3 18 7 q4 11-6 16 q-13 5-19-8Z" fill="url(#skin)"/>
+            <path d="M128 130 q8 7 17 5 M127 139 q9 6 18 3" fill="none" stroke="#5f3c1e" stroke-width="1.9" stroke-linecap="round"/>
           </g>
-          <!-- sweat drop (unsure/sad) -->
-          <path class="sweat" d="M168 66 Q178 80 168 88 Q158 80 168 66Z" fill="#7cc4ff"/>
-          <!-- sparkles (happy) -->
+          <path class="sweat" d="M170 70 Q180 84 170 92 Q160 84 170 70Z" fill="#7cc4ff"/>
           <g class="sparkles" fill="#f2d27c">
-            <path d="M52 60 l3.5 9 9 3.5 -9 3.5 -3.5 9 -3.5-9 -9-3.5 9-3.5Z"/>
-            <path d="M186 44 l3 7.5 7.5 3 -7.5 3 -3 7.5 -3-7.5 -7.5-3 7.5-3Z"/>
-            <path d="M196 150 l2.6 6.6 6.6 2.6 -6.6 2.6 -2.6 6.6 -2.6-6.6 -6.6-2.6 6.6-2.6Z"/>
+            <path d="M48 58 l3.5 9 9 3.5 -9 3.5 -3.5 9 -3.5-9 -9-3.5 9-3.5Z"/>
+            <path d="M188 42 l3 7.5 7.5 3 -7.5 3 -3 7.5 -3-7.5 -7.5-3 7.5-3Z"/>
+            <path d="M198 150 l2.6 6.6 6.6 2.6 -6.6 2.6 -2.6 6.6 -2.6-6.6 -6.6-2.6 6.6-2.6Z"/>
           </g>
         </g>
       </svg>
@@ -135,7 +180,11 @@
     <div class="photo-frame"><img id="announce-photo" class="photo" alt=""></div>
     <p class="announce" id="announce-text"></p>
     <p class="field" id="announce-field"></p>
-    <button id="btn-again" class="primary big">العب تاني</button>
+    <div class="row announce-actions" id="announce-actions">
+      <button id="btn-correct" class="primary big">صح! 🎉</button>
+      <button id="btn-wrong" class="wrong big">غلط، كمّل</button>
+    </div>
+    <button id="btn-again" class="primary big" hidden>العب تاني</button>
   </section>
 
   <section id="screen-giveup" class="panel" hidden>
@@ -149,6 +198,6 @@
 
   <p class="error" id="error" hidden></p>
 </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
