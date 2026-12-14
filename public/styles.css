@@ -212,13 +212,13 @@ button:disabled { opacity: .55; cursor: default; }
   box-shadow: 0 14px 30px rgba(15, 51, 84, .22);
 }
 .photo-frame {
-  width: 150px; height: 188px; margin: 0 auto 14px; overflow: hidden;
+  width: 196px; height: 168px; margin: 0 auto 14px; overflow: hidden;
   border-radius: 22px; border: 4px solid var(--green);
   box-shadow: 0 0 0 4px #fff, 0 14px 26px rgba(15, 51, 84, .28);
   background: var(--paper-2); animation: pop .45s ease both;
 }
 @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.photo { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.photo { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
 .announce { font-size: 1.62rem; font-weight: 900; margin: 6px 0 2px; line-height: 1.45; overflow-wrap: break-word; }
 .field { color: var(--green-dark); margin: 0 0 16px; font-size: 1rem; font-weight: 800; }
 .announce-actions { margin-top: 4px; }
@@ -275,6 +275,6 @@ input::placeholder { color: #8aa5b8; }
   .bubble-lead { font-size: .98rem; margin-bottom: 8px; }
   .answers button { min-height: 46px; }
   .qbox { min-height: 72px; }
-  .photo-frame { width: 128px; height: 160px; }
+  .photo-frame { width: 168px; height: 144px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

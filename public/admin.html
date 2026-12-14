@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -22,7 +22,7 @@
   .item { border: 1.5px solid var(--line); border-radius: 16px; padding: 10px; margin: 10px 0 0;
     overflow: hidden; background: #fff; box-shadow: 0 5px 14px rgba(15,51,84,.09); }
   .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
-  .head img { width: 54px; height: 68px; max-width: 54px; max-height: 68px; object-fit: cover; object-position: 50% 20%;
+  .head img { width: 54px; height: 68px; max-width: 54px; max-height: 68px; object-fit: cover; object-position: 50% 12%;
     border: 2.5px solid var(--green); border-radius: 13px; flex: none; background: var(--paper-2); display: block; }
   .head > div { min-width: 0; flex: 1; }
   .head h3 { margin: 0 0 2px; font-size: 1.08rem; line-height: 1.4; overflow-wrap: break-word; }
@@ -43,10 +43,27 @@
   .sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; }
   .sources a { color: var(--green-dark); text-decoration: none; font-weight: 800; font-size: .84rem;
     background: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 11px; }
-  details { margin-top: 7px; }
-  /* JSON مخفي فعلاً حتى الضغط، مهما كان سلوك المتصفح الافتراضي */
-  details:not([open]) > textarea { display: none !important; }
-  summary { cursor: pointer; color: var(--ink-soft); font-size: .84rem; font-weight: 700; padding: 4px 0; }
+  .photo-picker { margin-top: 9px; }
+  .photo-picker h4 { margin: 0 0 6px; font-size: .88rem; }
+  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .photo-option { padding: 0; min-height: 0; border: 3px solid transparent; border-radius: 13px;
+    overflow: hidden; background: var(--paper-2); box-shadow: none; position: relative; }
+  .photo-option img { width: 100%; height: 92px; max-width: 100%; max-height: 92px; display: block;
+    object-fit: cover; object-position: 50% 12%; }
+  .photo-option.selected { border-color: var(--green); box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--green); }
+  .photo-option.selected::after { content: '✓ مختارة'; position: absolute; inset-inline-start: 5px; bottom: 5px;
+    background: var(--green); color: #fff; font-size: .72rem; font-weight: 800;
+    border-radius: 999px; padding: 1px 8px; }
+  .manual-photo { display: flex; gap: 7px; margin-top: 8px; }
+  .manual-photo input { flex: 1; min-width: 0; min-height: 42px; margin: 0; font-size: .85rem;
+    padding: 8px 11px; text-align: left; direction: ltr; }
+  .manual-photo button { width: auto; flex: none; min-height: 42px; font-size: .86rem; padding: 7px 13px; }
+  .photo-msg { font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 5px 0 0; }
+  /* طيّ JSON بزر صريح وحاوية hidden — لا details قد تفتحه نسخة كاش قديمة */
+  .json-toggle { width: auto; min-height: 0; border: none; background: none; box-shadow: none;
+    color: var(--ink-soft); font-size: .84rem; font-weight: 700; padding: 6px 0 2px; }
+  .json-toggle:hover { background: none; }
+  [hidden] { display: none !important; }
   textarea { width: 100%; font: inherit; font-size: .88rem; border: 2px solid var(--line);
              border-radius: 12px; padding: 9px; direction: ltr; text-align: left; background: #fff; }
   .actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9px; margin-top: 10px;
@@ -222,21 +239,80 @@ async function load() {
       item.appendChild(sources);
     }
 
-    const details = el('details');
-    details.open = false;
-    details.appendChild(el('summary', null, 'تعديل متقدم (JSON)'));
-    const area = el('textarea'); area.rows = 3;
+    // عدة صور مرشحة: الضغط يختار، والاعتماد يحفظ المختارة
+    let selectedPhoto = c.photoUrl || null;
+    const candidates = [...new Set([c.photoUrl, ...(c.photoCandidates || [])].filter(Boolean))];
+    const picker = el('div', 'photo-picker');
+    picker.appendChild(el('h4', null, candidates.length > 1
+      ? 'اختر الصورة المناسبة (' + candidates.length + ')' : 'الصورة'));
+    const grid = el('div', 'photo-grid');
+    const optionBtns = [];
+    function markSelected() {
+      for (const b of optionBtns) b.classList.toggle('selected', b.dataset.url === selectedPhoto);
+      img.src = selectedPhoto || 'default-avatar.svg';
+    }
+    function addOption(url) {
+      if (optionBtns.some((b) => b.dataset.url === url)) return;
+      const b = el('button', 'photo-option'); b.type = 'button'; b.dataset.url = url;
+      b.setAttribute('aria-label', 'اختيار هذه الصورة');
+      const t = el('img'); t.src = url; t.alt = ''; t.width = 160; t.height = 92; t.loading = 'lazy';
+      t.onerror = () => { b.remove(); };
+      b.appendChild(t);
+      b.addEventListener('click', () => { selectedPhoto = url; markSelected(); });
+      optionBtns.push(b); grid.appendChild(b);
+    }
+    if (candidates.length) candidates.forEach(addOption);
+    else {
+      const b = el('button', 'photo-option selected'); b.type = 'button';
+      const t = el('img'); t.src = 'default-avatar.svg'; t.alt = ''; t.width = 160; t.height = 92;
+      b.appendChild(t); grid.appendChild(b);
+    }
+    picker.appendChild(grid);
+    const manual = el('div', 'manual-photo');
+    const manualInput = el('input'); manualInput.placeholder = 'أو الصق رابط صورة…';
+    manualInput.setAttribute('aria-label', 'رابط صورة يدوي');
+    const manualBtn = el('button', 'ghost', 'تحقق وأضف'); manualBtn.type = 'button';
+    const photoMsg = el('p', 'photo-msg');
+    manualBtn.addEventListener('click', async () => {
+      const url = manualInput.value.trim();
+      if (!url) return;
+      manualBtn.disabled = true; photoMsg.textContent = 'جارٍ التحقق…';
+      try {
+        const r = await fetch('/api/admin/verify-photo', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+        if (!d.ok) { photoMsg.textContent = d.message || 'الرابط غير صالح'; return; }
+        addOption(d.url); selectedPhoto = d.url; markSelected();
+        photoMsg.textContent = 'أُضيفت واختيرت ✓'; manualInput.value = '';
+      } catch { photoMsg.textContent = 'تعذّر التحقق، حاول مجدداً'; }
+      finally { manualBtn.disabled = false; }
+    });
+    manual.append(manualInput, manualBtn);
+    picker.append(manual, photoMsg);
+    item.appendChild(picker);
+    markSelected();
+
+    const jsonToggle = el('button', 'json-toggle', '▸ تعديل متقدم (JSON)');
+    jsonToggle.type = 'button';
+    const area = el('textarea'); area.rows = 3; area.hidden = true;
     area.placeholder = '{"traits":["nickname"]}';
-    details.appendChild(area);
-    item.appendChild(details);
+    jsonToggle.addEventListener('click', () => {
+      area.hidden = !area.hidden;
+      jsonToggle.textContent = (area.hidden ? '▸' : '▾') + ' تعديل متقدم (JSON)';
+    });
+    item.append(jsonToggle, area);
 
     const actions = el('div', 'actions');
     const approve = el('button', 'primary', 'اعتماد');
     const reject = el('button', 'reject', 'رفض');
     approve.addEventListener('click', async () => {
-      let edit = null;
+      let edit = {};
       const raw = area.value.trim();
       if (raw) { try { edit = JSON.parse(raw); } catch { alert('JSON غير صالح'); return; } }
+      if (selectedPhoto) edit.photoUrl = selectedPhoto;
       approve.disabled = reject.disabled = true;
       const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
         method: 'POST', headers: { 'content-type': 'application/json' },

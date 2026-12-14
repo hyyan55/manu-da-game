@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS characters (
   traits JSONB NOT NULL DEFAULT '[]',
   sig TEXT,
   photo_url TEXT,
+  photo_candidates JSONB NOT NULL DEFAULT '[]',
   status TEXT NOT NULL DEFAULT 'pending', -- approved | pending | rejected
   source TEXT NOT NULL DEFAULT 'seed',    -- seed | learned
   sources JSONB NOT NULL DEFAULT '[]',
@@ -40,3 +41,5 @@ CREATE TABLE IF NOT EXISTS answers (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_answers_session ON answers(session_id);
+
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS photo_candidates JSONB NOT NULL DEFAULT '[]';

@@ -109,9 +109,18 @@ test('مصدر مكرر الاسم يُميَّز بوصف صفحته ولا ي�
 });
 
 test('سولجا: صورة حقيقية ومصادر مصححة شغالة من البيانات الموثقة', async () => {
-  const fetchFn = async (url) => res(200, url.includes('thenationalnews.com/resizer') ? 'image/jpeg' : 'text/html');
+  const fetchFn = async (url) => {
+    if (url.includes('thenationalnews.com/arts')) return res(200, 'text/html',
+      '<meta property="og:image" content="https://www.thenationalnews.com/resizer/v2/AAA.jpeg?width=1200">' +
+      '<img alt="Soulja aims to bring Sudanese music" src="https://www.thenationalnews.com/resizer/v2/BBB.jpg?width=400">' +
+      '<img alt="Soulja says moving often" src="https://www.thenationalnews.com/resizer/v2/CCC.jpeg?width=400">' +
+      '<img alt="Ibrahim Maalouf" src="https://www.thenationalnews.com/resizer/v2/DDD.jpg">');
+    return res(200, url.includes('resizer') ? 'image/jpeg' : 'text/html');
+  };
   const wiki = new Wiki({}, fetchFn);
   const found = await wiki.lookup('سولجا');
+  assert.ok(found.photoCandidates.length >= 3, 'عدة صور مرشحة: ' + found.photoCandidates.length);
+  assert.ok(!found.photoCandidates.some((u) => u.includes('DDD')), 'لا صورة شخص آخر');
   assert.ok(found.photoUrl && found.photoUrl.includes('thenationalnews.com'), found.photoUrl);
   assert.ok(!found.photoUrl.includes('alarabiya'), 'لا شعار العربية');
   assert.ok(found.sources.some((u) => u.includes('alarabiya.net')));
@@ -154,8 +163,10 @@ test('أدمن مضغوط: عنوان سطر واحد ووصف سطرين وJSON
   assert.ok(html.includes('-webkit-line-clamp: 2'), 'الوصف سطران');
   assert.ok(html.includes('المزيد'));
   assert.ok(!html.includes("el('a', null, 'المصدر ↗')"), 'لا مصدر مكرر الاسم');
-  assert.ok(!/<details[^>]+open/.test(html), 'JSON مطوي افتراضياً');
-  assert.ok(html.includes('details:not([open]) > textarea'), 'المحتوى مخفي حتى الضغط');
-  assert.ok(html.includes('details.open = false'), 'لا يُفتح تلقائياً');
+  assert.ok(!html.includes("el('details')"), 'لا details أصلاً');
+  assert.ok(html.includes('area.hidden = true'), 'JSON مخفي افتراضياً');
+  assert.ok(html.includes('[hidden] { display: none !important; }'), 'hidden يُخفى فعلاً');
+  assert.ok(html.includes('photo-grid'), 'شبكة صور مرشحة');
+  assert.ok(html.includes('object-position: 50% 12%'), 'قص يركز على الوجه');
   assert.ok(html.includes('position: sticky'), 'أزرار ثابتة');
 });

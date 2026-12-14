@@ -13,6 +13,7 @@ function toCharacter(row) {
     male: !!row.male, alive: !!row.alive, era: row.era, region: row.region,
     traits: row.traits || [], sig: row.sig || null,
     photoUrl: row.photo_url ?? row.photoUrl ?? null,
+    photoCandidates: row.photo_candidates ?? row.photoCandidates ?? [],
     status: row.status, source: row.source,
     sources: row.sources || [], confidence: row.confidence ?? null,
     summary: row.summary || null,
@@ -111,21 +112,22 @@ class PgStore {
   }
   async insertCharacter(c) {
     const { rows } = await this.pool.query(
-      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,status,source,sources,confidence,summary)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+      `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,photo_url,photo_candidates,status,source,sources,confidence,summary)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
       [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
-       JSON.stringify(c.traits || []), c.sig || null, c.photoUrl || null, c.status || 'pending',
-       c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null]);
+       JSON.stringify(c.traits || []), c.sig || null, c.photoUrl || null,
+       JSON.stringify(c.photoCandidates || []), c.status || 'pending', c.source || 'learned', JSON.stringify(c.sources || []), c.confidence ?? null, c.summary || null]);
     return toCharacter(rows[0]);
   }
   async updateCharacter(slug, patch) {
     const allowed = { status: 'status', field: 'field', male: 'male', alive: 'alive', era: 'era',
       region: 'region', traits: 'traits', sig: 'sig', photoUrl: 'photo_url', name: 'name',
-      sources: 'sources', summary: 'summary', confidence: 'confidence' };
+      sources: 'sources', summary: 'summary', confidence: 'confidence',
+      photoCandidates: 'photo_candidates' };
     const sets = [], vals = [];
     for (const [k, col] of Object.entries(allowed)) {
       if (patch[k] !== undefined) {
-        vals.push(['traits', 'sources'].includes(k) ? JSON.stringify(patch[k]) : patch[k]);
+        vals.push(['traits', 'sources', 'photoCandidates'].includes(k) ? JSON.stringify(patch[k]) : patch[k]);
         sets.push(`${col}=$${vals.length}`);
       }
     }

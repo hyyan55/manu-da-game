@@ -5,7 +5,7 @@ const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
-const { sourceLabels } = require('./sources');
+const { sourceLabels, verifyPhoto } = require('./sources');
 
 const ANSWERS = ['yes', 'probably_yes', 'dont_know', 'probably_no', 'no'];
 
@@ -244,7 +244,17 @@ function createApp({ store, gemini, wiki }) {
   });
 
   app.get('/admin', (req, res) => {
+    // بلا كاش: نسخة قديمة محفوظة على الهاتف أبقت JSON ظاهراً رغم الإصلاح
+    res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
+  });
+  // التحقق من رابط صورة يلصقه المشرف يدوياً قبل قبوله مرشحة
+  app.post('/api/admin/verify-photo', adminAuth, async (req, res) => {
+    const url = String(req.body?.url || '').trim();
+    const fetchFn = (wiki && wiki.fetch) || fetch;
+    const ok = await verifyPhoto(fetchFn, url);
+    res.json({ ok, url: ok ? url : null,
+      message: ok ? 'صورة صالحة' : 'الرابط ليس صورة حقيقية شغالة' });
   });
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
     try {
@@ -262,6 +272,12 @@ function createApp({ store, gemini, wiki }) {
     try {
       const patch = { status: 'approved' };
       const edit = req.body?.edit;
+      if (edit && edit.photoUrl) {
+        const fetchFn = (wiki && wiki.fetch) || fetch;
+        if (!(await verifyPhoto(fetchFn, edit.photoUrl))) {
+          return res.status(400).json({ error: 'invalid_photo', message: 'الصورة المختارة غير صالحة' });
+        }
+      }
       if (edit && typeof edit === 'object') {
         for (const k of ['field', 'male', 'alive', 'era', 'region', 'traits', 'sig', 'photoUrl', 'name']) {
           if (edit[k] !== undefined) patch[k] = edit[k];

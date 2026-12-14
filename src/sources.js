@@ -224,10 +224,60 @@ async function verifyPhoto(fetchFn, url) {
   } catch { return false; }
 }
 
-// بحث صورة من صفحات المصادر نفسها: og:image لصفحة موثقة عن الشخصية،
-// مع تحقق أن الرابط صورة فعلية حية وليس شعاراً.
-async function findPhotoFromSources(fetchFn, sourceUrls) {
-  for (const url of dedupeSources(sourceUrls).slice(0, 5)) {
+// صور داخل صفحة المصدر يذكر نصها البديل اسم الشخصية/لقبها —
+// مرشحة موثقة لا صور مقالات مجاورة لأشخاص آخرين
+function extractInlineImages(html, baseUrl, hints) {
+  const needles = (hints || []).map((h) => String(h || '').trim().toLowerCase())
+    .filter((h) => h.length >= 3);
+  if (!needles.length) return [];
+  const out = [];
+  for (const m of String(html || '').matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0];
+    const alt = decodeEntities((tag.match(/\balt=["']([^"']*)["']/i) || [])[1] || '').toLowerCase();
+    if (!needles.some((n) => alt.includes(n))) continue;
+    let src = (tag.match(/\b(?:src|data-src|data-lazy-src)=["']([^"']+)["']/i) || [])[1];
+    if (!src || src.startsWith('data:')) continue;
+    src = decodeEntities(src);
+    // رابط وسيط Next.js يحمل الأصل في url= — الأصل أولى إن كان حياً، والوسيط بديل
+    try {
+      const abs = new URL(src, baseUrl);
+      const inner = abs.searchParams.get('url');
+      if (inner && /^https?:\/\//i.test(inner)) out.push(inner);
+      out.push(abs.href);
+    } catch { /* تجاهل */ }
+  }
+  return out;
+}
+
+// مفتاح صورة للتكرار: نفس الصورة بأحجام مختلفة (width/height) = مرشحة واحدة
+function photoKey(url) {
+  try {
+    let u = new URL(url);
+    const inner = u.searchParams.get('url'); // وسيط Next.js = نفس الصورة الأصلية
+    if (inner && /^https?:\/\//i.test(inner)) u = new URL(inner);
+    for (const k of [...u.searchParams.keys()])
+      if (/^(width|height|w|h|q|quality|smart|focal|auth)$/i.test(k)) u.searchParams.delete(k);
+    return (u.hostname + u.pathname + u.search).toLowerCase();
+  } catch { return String(url || '').toLowerCase(); }
+}
+
+function dedupePhotos(urls) {
+  const seen = new Set(), out = [];
+  for (const url of urls || []) {
+    if (!url || typeof url !== 'string' || looksLikeLogo(url)) continue;
+    const key = photoKey(url);
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(url);
+  }
+  return out;
+}
+
+// جمع حتى 6 صور مرشحة موثقة: الأساسية (ويكيبيديا) + og:image المصادر
+// الشغالة + صور داخلها يذكر بديلها الاسم. كلها مجتازة فحص الصورة الحقيقية.
+async function collectPhotoCandidates(fetchFn, { primary = [], sources = [], hints = [], max = 6 } = {}) {
+  const found = [...(Array.isArray(primary) ? primary : [primary])];
+  for (const url of dedupeSources(sources).slice(0, 5)) {
+    if (dedupePhotos(found).length >= max + 3) break;
     try {
       const res = await fetchWithTimeout(fetchFn, url, { method: 'GET' });
       const status = res.status ?? (res.ok ? 200 : 0);
@@ -236,15 +286,26 @@ async function findPhotoFromSources(fetchFn, sourceUrls) {
       if (ct && !/text\/html|application\/xhtml/.test(ct)) continue;
       if (typeof res.text !== 'function') continue;
       const html = await res.text();
-      const image = extractOgImage(html, url);
-      if (!image || looksLikeLogo(image)) continue;
-      if (await verifyPhoto(fetchFn, image)) return image;
+      const og = extractOgImage(html, url);
+      if (og) found.push(og);
+      found.push(...extractInlineImages(html, url, hints));
     } catch { /* مصدر فاشل لا يوقف الباقي */ }
   }
-  return null;
+  const out = [];
+  for (const url of dedupePhotos(found)) {
+    if (out.length >= max) break;
+    if (await verifyPhoto(fetchFn, url)) out.push(url);
+  }
+  return out;
+}
+
+async function findPhotoFromSources(fetchFn, sourceUrls) {
+  const list = await collectPhotoCandidates(fetchFn, { sources: sourceUrls, max: 1 });
+  return list[0] || null;
 }
 
 module.exports = {
   sourceLabel, sourceLabels, sourceKey, dedupeSources, verifyUrl, cleanSources,
-  extractOgImage, looksLikeLogo, findPhotoFromSources, verifyPhoto, inspectImageBytes,
+  extractOgImage, extractInlineImages, looksLikeLogo, findPhotoFromSources,
+  collectPhotoCandidates, dedupePhotos, verifyPhoto, inspectImageBytes,
 };

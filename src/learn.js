@@ -4,7 +4,7 @@
 const { FIELDS, TRAITS } = require('./questions');
 const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
-const { cleanSources, findPhotoFromSources, dedupeSources, verifyPhoto } = require('./sources');
+const { cleanSources, collectPhotoCandidates, dedupeSources } = require('./sources');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -135,6 +135,7 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     name: correctName,
     ...extracted,
     photoUrl: found.photoUrl || null,
+    photoCandidates: found.photoCandidates || [],
     status: 'pending', // لا تدخل اللعب إلا بعد اعتماد المشرف
     source: 'learned',
     sources: found.sources && found.sources.length ? found.sources : [found.url],
@@ -151,25 +152,33 @@ async function refreshPendingCharacter({ store, wiki }, character) {
   try {
     const fetchFn = (wiki && wiki.fetch) || fetch;
     let sources = await cleanSources(fetchFn, character.sources || []);
-    let photoUrl = character.photoUrl || null;
-    // الصورة الموجودة تُفحص أيضاً: شعار/نائبة شبه بيضاء تُستبدل لا تبقى
-    if (photoUrl && !(await verifyPhoto(fetchFn, photoUrl))) photoUrl = null;
-
-    // لقب مقتبس في الاسم (أسامة أشرف «سولجا») قد له بيانات موثقة أحدث
     const alias = String(character.name || '').match(/«([^»]+)»/)?.[1];
-    if (alias && wiki && (!photoUrl || sources.length < (character.sources || []).length)) {
+    let knownPhoto = null, knownCandidates = [];
+    // لقب مقتبس في الاسم (أسامة أشرف «سولجا») قد له بيانات موثقة أحدث
+    if (alias && wiki) {
       const known = await wiki.lookup(alias).catch(() => null);
       if (known && normalizeName(known.title) === normalizeName(character.name)) {
-        if (!photoUrl && known.photoUrl) photoUrl = known.photoUrl;
+        knownPhoto = known.photoUrl || null;
+        knownCandidates = known.photoCandidates || [];
         sources = await cleanSources(fetchFn, dedupeSources([...sources, ...(known.sources || [])]));
       }
     }
-    if (!photoUrl && sources.length) {
-      photoUrl = await findPhotoFromSources(fetchFn, sources);
-    }
+    // عدة صور مرشحة موثقة يختار المشرف منها؛ الموجودة تُفحص أيضاً
+    // فالشعار/النائبة شبه البيضاء تسقط من القائمة لا تبقى
+    const hints = [character.name, alias, alias === 'سولجا' ? 'Soulja' : null,
+      ...String(character.name || '').split(/[\s«»]+/)].filter((h) => h && h.length >= 3);
+    const photoCandidates = await collectPhotoCandidates(fetchFn, {
+      primary: [character.photoUrl, ...(character.photoCandidates || []), knownPhoto, ...knownCandidates],
+      sources, hints,
+    });
+    // اختيار المشرف السابق يبقى إن كان ما زال صالحاً، وإلا أول مرشحة
+    const photoUrl = photoCandidates.includes(character.photoUrl)
+      ? character.photoUrl : (photoCandidates[0] || null);
 
     const patch = {};
     if (photoUrl !== (character.photoUrl || null)) patch.photoUrl = photoUrl;
+    if (JSON.stringify(photoCandidates) !== JSON.stringify(character.photoCandidates || []))
+      patch.photoCandidates = photoCandidates;
     if (JSON.stringify(sources) !== JSON.stringify(character.sources || [])) patch.sources = sources;
     if (!Object.keys(patch).length) return character;
     return (await store.updateCharacter(character.slug, patch)) || { ...character, ...patch };
