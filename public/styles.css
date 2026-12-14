@@ -1,4 +1,4 @@
-/* منو ده؟ — v12: صندوق سؤال واسع بثلاثة أسطر كحد أقصى + تلاشٍ متداخل للتعابير دون اختفاء + أدمن منسق للهاتف. v11: شاشة سؤال أقرب لأكيناتور (جنّي أكبر ممتد على الجنب، صندوق سؤال أصغر بذيل يشير للجنّي، إجابات خفيفة) + إصلاح شاشة البداية v10 */
+/* منو ده؟ — v14: الجنّي يسار الشاشة والفقاعة/السؤال يمينه في كل الشاشات زي أكيناتور (كانت شاشة البداية وحدها معكوسة في RTL). v12: صندوق سؤال واسع بثلاثة أسطر كحد أقصى + تلاشٍ متداخل للتعابير دون اختفاء + أدمن منسق للهاتف. v11: شاشة سؤال أقرب لأكيناتور (جنّي أكبر ممتد على الجنب، صندوق سؤال أصغر بذيل يشير للجنّي، إجابات خفيفة) + إصلاح شاشة البداية v10 */
 :root {
   --sky-1: #6ea8dd;
   --sky-2: #a8cfee;
@@ -99,18 +99,17 @@ body[data-screen="question"] .scene {
 }
 body[data-screen="question"] .portrait { width: 152px; height: 293px; align-self: center; }
 
-/* شاشة البداية: جنّي كبير وفقاعة ترحيب واحدة بجانبه، وسطر فكرة اللعبة هادئ تحتها فوق زر العب — بلا عناصر مطلقة الموضع تفيض أو تتراكب */
+/* شاشة البداية زي أكيناتور وباتساق مع باقي الشاشات: الجنّي يساراً (العمود الثاني في RTL) وفقاعة الترحيب يمينه بذيل يشير إليه، وسطر فكرة اللعبة هادئ تحتها فوق زر العب — بلا عناصر مطلقة الموضع تفيض أو تتراكب */
 body[data-screen="start"] .scene {
-  grid-template-columns: 166px minmax(0, 1fr);
-  grid-template-areas: "genie speech" "panel panel";
+  grid-template-columns: minmax(0, 1fr) 166px;
+  grid-template-areas: "speech genie" "panel panel";
   align-items: center; row-gap: 4px;
 }
 body[data-screen="start"] .portrait { width: 166px; height: 320px; margin: 0 auto; }
 body[data-screen="start"] .speech {
   position: relative; width: auto; max-width: 210px; margin: 0;
-  justify-self: start; font-size: 1.08rem; text-align: right;
+  justify-self: end; font-size: 1.08rem; text-align: right;
 }
-body[data-screen="start"] .speech::after { left: auto; right: -8px; }
 .start-panel { text-align: center; }
 .bubble-lead {
   max-width: 340px; margin: 4px auto 12px; padding: 0;
@@ -260,7 +259,7 @@ input::placeholder { color: #8aa5b8; }
   .question.q-long { font-size: 1.02rem; }
   .question.q-xlong { font-size: .94rem; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 112px; height: 216px; }
-  body[data-screen="start"] .scene { grid-template-columns: 148px minmax(0, 1fr); }
+  body[data-screen="start"] .scene { grid-template-columns: minmax(0, 1fr) 148px; }
   body[data-screen="start"] .portrait { width: 148px; height: 285px; }
   body[data-screen="start"] .speech { font-size: .98rem; padding: 10px 12px; }
   body[data-screen="start"] .topbar h1 { font-size: 2.35rem; }
@@ -270,7 +269,7 @@ input::placeholder { color: #8aa5b8; }
   body[data-screen="question"] .scene { grid-template-columns: minmax(0, 1fr) 134px; }
   body[data-screen="question"] .portrait { width: 134px; height: 258px; }
   body[data-screen="announce"] .portrait, body[data-screen="giveup"] .portrait { width: 108px; height: 208px; }
-  body[data-screen="start"] .scene { grid-template-columns: 138px minmax(0, 1fr); }
+  body[data-screen="start"] .scene { grid-template-columns: minmax(0, 1fr) 138px; }
   body[data-screen="start"] .portrait { width: 138px; height: 266px; }
   body[data-screen="start"] .topbar h1 { font-size: 2.3rem; }
   .bubble-lead { font-size: .98rem; margin-bottom: 8px; }
