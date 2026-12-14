@@ -10,21 +10,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/char-welcome.svg">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-logo"><img src="assets/logo.svg" alt="شعار منو ده؟"></span><h1>منو ده؟</h1></div>
+    <div class="brand"><span class="brand-logo"><img src="assets/logo.svg" alt="شعار منو ده؟" width="40" height="40"></span><h1>منو ده؟</h1></div>
     <p class="tagline">خمّن الشخصية السودانية</p>
   </header>
 
   <div class="stage">
     <figure class="portrait" aria-hidden="true">
-      <img class="face f-welcome" src="assets/char-welcome.svg" alt="">
-      <img class="face f-thinking" src="assets/char-thinking.svg" alt="" loading="lazy">
-      <img class="face f-happy" src="assets/char-happy.svg" alt="" loading="lazy">
-      <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" loading="lazy">
+      <img class="face f-welcome" src="assets/char-welcome.svg" alt="" width="640" height="960">
+      <img class="face f-thinking" src="assets/char-thinking.svg" alt="" width="640" height="960" loading="lazy">
+      <img class="face f-happy" src="assets/char-happy.svg" alt="" width="640" height="960" loading="lazy">
+      <img class="face f-puzzled" src="assets/char-puzzled.svg" alt="" width="640" height="960" loading="lazy">
     </figure>
     <p class="speech" id="speech">أهلاً بيك! فكّر في شخصية…</p>
   </div>
@@ -55,7 +55,7 @@
   </section>
 
   <section id="screen-announce" class="panel announce-panel" hidden>
-    <div class="photo-frame"><img id="announce-photo" class="photo" alt=""></div>
+    <div class="photo-frame"><img id="announce-photo" class="photo" alt="" width="164" height="205"></div>
     <p class="announce" id="announce-text"></p>
     <p class="field" id="announce-field"></p>
     <div class="row announce-actions" id="announce-actions">
@@ -75,8 +75,8 @@
   </section>
 
   <p class="error" id="error" hidden></p>
-  <footer class="foot"><img src="assets/logo.svg" alt=""><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
+  <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
