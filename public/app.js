@@ -10,10 +10,11 @@ const SPEECH = {
   happy: 'عرفتها!',
   sad: 'غلبتني… علّمني كانت منو',
   sorry: 'طيب، خليني أكمّل…',
+  angry: 'لا؟ طيب، خليني أفكّر أكتر…',
 };
-const MOOD_FACE = { welcome: 'welcome', thinking: 'thinking', sorry: 'thinking', happy: 'happy', unsure: 'puzzled', sad: 'puzzled' };
+const MOOD_FACE = { welcome: 'welcome', thinking: 'thinking', sorry: 'thinking', happy: 'happy', unsure: 'puzzled', sad: 'puzzled', angry: 'angry' };
 let faceTimer = null;
-// تحميل وفك ترميز التعابير الأربعة مسبقاً حتى لا تختفي الصورة لحظة التبديل
+// تحميل وفك ترميز التعابير الخمسة مسبقاً حتى لا تختفي الصورة لحظة التبديل
 document.querySelectorAll('.face').forEach((img) => { if (img.decode) img.decode().catch(() => {}); });
 function setMood(mood) {
   document.body.dataset.mood = mood;
@@ -73,7 +74,7 @@ function render(step) {
     const qLen = step.text.length;
     qEl.className = 'question ' + (qLen <= 30 ? 'q-short' : qLen <= 48 ? 'q-mid' : qLen <= 64 ? 'q-long' : 'q-xlong');
     // التعبير ثابت طوال السؤال ولا يتغير إلا بعد إجابة اللاعب وانتقال الحالة (زي أكيناتور) — لا مؤقّتات
-    if (document.body.dataset.mood !== 'sorry') setMood('thinking');
+    if (!['sorry', 'angry'].includes(document.body.dataset.mood)) setMood('thinking');
     show('question');
   } else if (step.type === 'announce') {
     $('announce-text').textContent = step.message;
@@ -105,6 +106,7 @@ async function guard(fn) {
   }
 }
 async function start() {
+  setMood('thinking');
   render(await game.start());
 }
 $('btn-start').addEventListener('click', () => guard(start));
@@ -113,9 +115,11 @@ $('btn-again2').addEventListener('click', () => guard(start));
 $('btn-restart').addEventListener('click', () => guard(start));
 document.querySelectorAll('[data-answer]').forEach((btn) => {
   btn.addEventListener('click', () => guard(async () => {
-    // حيرة لحظية أثناء انتظار الرد، ثم تفكير مع السؤال التالي عند render — دون مؤقّت إخفاء
+    // التعبير حسب الإجابة ويبقى ثابتاً طوال السؤال التالي حتى الإجابة التالية — دون مؤقّت إخفاء
+    // «لا/غالباً لا» غضب وتفكير، «نعم/غالباً نعم» تفكير، «ما عارف» حيرة لحظية ثم تفكير عند render
     if (btn.dataset.answer === 'dont_know') setMood('unsure');
-    else if (document.body.dataset.mood === 'sorry') setMood('thinking');
+    else if (btn.dataset.answer === 'no' || btn.dataset.answer === 'probably_no') setMood('angry');
+    else setMood('thinking');
     render(await game.answer(btn.dataset.answer));
   }));
 });
@@ -133,7 +137,7 @@ $('btn-wrong').addEventListener('click', () => guard(async () => {
   if (step.type === 'question') setMood('sorry');
 }));
 $('btn-undo').addEventListener('click', () => guard(async () => {
-  if (document.body.dataset.mood === 'sorry') setMood('thinking');
+  setMood('thinking');
   render(await game.undo());
 }));
 $('btn-learn').addEventListener('click', () => guard(async () => {
