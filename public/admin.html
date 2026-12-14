@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -93,6 +93,12 @@
 </head>
 <body>
 <div class="admin-wrap">
+<main class="card login-card" id="loading-view">
+  <div class="badge"><img src="assets/logo.svg" alt="شعار منو ده؟" width="62" height="62"></div>
+  <h1>لوحة المشرف</h1>
+  <p class="lead" id="loading-msg">جارٍ التحميل…</p>
+  <button type="button" class="primary" id="retry-btn" hidden>إعادة المحاولة</button>
+</main>
 <main class="card login-card" id="login-view" hidden>
   <div class="badge"><img src="assets/logo.svg" alt="شعار منو ده؟" width="62" height="62"></div>
   <h1>لوحة المشرف</h1>
@@ -131,10 +137,11 @@ function el(tag, cls, text) {
   return n;
 }
 
+const loadingView = document.getElementById('loading-view');
 const loginView = document.getElementById('login-view');
 const panelView = document.getElementById('panel-view');
 function showLogin(message) {
-  panelView.hidden = true; loginView.hidden = false;
+  panelView.hidden = true; loadingView.hidden = true; loginView.hidden = false;
   const err = document.getElementById('login-error');
   err.textContent = message || '';
   err.style.display = message ? 'block' : 'none';
@@ -169,12 +176,31 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   showLogin('');
 });
 
+function showLoadError(message) {
+  panelView.hidden = true; loginView.hidden = true; loadingView.hidden = false;
+  document.getElementById('loading-msg').textContent = message;
+  document.getElementById('retry-btn').hidden = false;
+}
+document.getElementById('retry-btn').addEventListener('click', () => load());
 async function load() {
-  const res = await fetch('/api/admin/pending');
-  const data = await res.json().catch(() => ({}));
+  loadingView.hidden = false; loginView.hidden = true; panelView.hidden = true;
+  document.getElementById('loading-msg').textContent = 'جارٍ التحميل…';
+  document.getElementById('retry-btn').hidden = true;
+  let res, data;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    try { res = await fetch('/api/admin/pending', { signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
+    data = await res.json().catch(() => ({}));
+  } catch {
+    showLoadError('تعذّر تحميل اللوحة، تحقق من الاتصال وحاول مجدداً');
+    return;
+  }
   if (res.status === 401) { showLogin(''); return; }
   if (res.status === 503) { showLogin(data.message || 'لوحة المشرف غير مفعلة حالياً'); return; }
-  loginView.hidden = true; panelView.hidden = false;
+  if (!res.ok) { showLoadError('حدث خطأ في السيرفر، حاول مجدداً'); return; }
+  loadingView.hidden = true; loginView.hidden = true; panelView.hidden = false;
   const list = document.getElementById('list');
   list.innerHTML = '';
   if (!data.pending || !data.pending.length) {

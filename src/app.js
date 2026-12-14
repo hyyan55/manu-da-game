@@ -259,12 +259,16 @@ function createApp({ store, gemini, wiki }) {
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
     try {
       // عند فتح الأدمن: تنظيف المصادر الميتة وجلب صورة للمنتظرين بلا صورة
-      const pending = [];
-      for (const c of await store.listCharacters('pending')) {
-        const fresh = await refreshPendingCharacter({ store, wiki }, c);
-        pending.push({ ...fresh,
-          sources: sourceLabels(fresh.sources || []) });
-      }
+      // تحديث المنتظرين بمهلة قصوى: بطء مصدر خارجي لا يعلّق اللوحة فارغة
+      const withTimeout = (promise, fallback, ms = 12000) => Promise.race([
+        promise.catch(() => fallback),
+        new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+      ]);
+      const pending = await Promise.all(
+        (await store.listCharacters('pending')).map(async (c) => {
+          const fresh = await withTimeout(refreshPendingCharacter({ store, wiki }, c), c);
+          return { ...fresh, sources: sourceLabels(fresh.sources || []) };
+        }));
       res.json({ pending });
     } catch (e) { next(e); }
   });
