@@ -42,7 +42,6 @@ public final class MainActivity extends AppCompatActivity {
     private AdsManager ads;
 
     private ImageView genieImage;
-    private ImageView genieUnder;
     private TextView speechText;
     private View questionBox;
     private TextView questionNumber;
@@ -133,7 +132,6 @@ public final class MainActivity extends AppCompatActivity {
         Bitmap logoBitmap = images.assetBitmap("genie/logo.png");
         if (logoBitmap != null) logo.setImageBitmap(logoBitmap);
         genieImage = findViewById(R.id.genieImage);
-        genieUnder = findViewById(R.id.genieUnder);
         speechText = findViewById(R.id.speechText);
         questionBox = findViewById(R.id.questionBox);
         questionNumber = findViewById(R.id.questionNumber);
@@ -162,7 +160,7 @@ public final class MainActivity extends AppCompatActivity {
             answerButtons.add(button);
             allButtons.add(button);
         }
-        int[] buttonIds = {R.id.startButton, R.id.adminButton, R.id.aboutButton,
+        int[] buttonIds = {R.id.startButton, R.id.aboutButton,
                 R.id.undoButton, R.id.restartButton, R.id.correctButton, R.id.wrongButton,
                 R.id.againButton, R.id.learnButton, R.id.again2Button};
         for (int id : buttonIds) allButtons.add(findViewById(id));
@@ -172,11 +170,6 @@ public final class MainActivity extends AppCompatActivity {
         floatAnimator.setRepeatMode(ValueAnimator.REVERSE);
         floatAnimator.setRepeatCount(ValueAnimator.INFINITE);
         floatAnimator.start();
-        ObjectAnimator underFloat = ObjectAnimator.ofFloat(genieUnder, "translationY", 0f, -12f);
-        underFloat.setDuration(2250);
-        underFloat.setRepeatMode(ValueAnimator.REVERSE);
-        underFloat.setRepeatCount(ValueAnimator.INFINITE);
-        underFloat.start();
     }
 
     private void wireActions() {
@@ -184,8 +177,6 @@ public final class MainActivity extends AppCompatActivity {
         findViewById(R.id.againButton).setOnClickListener(v -> guard(this::startGame, true));
         findViewById(R.id.again2Button).setOnClickListener(v -> guard(this::startGame, true));
         findViewById(R.id.restartButton).setOnClickListener(v -> guard(this::startGame, true));
-        findViewById(R.id.adminButton).setOnClickListener(v ->
-                startActivity(new Intent(this, AdminActivity.class)));
         findViewById(R.id.aboutButton).setOnClickListener(v ->
                 startActivity(new Intent(this, AboutActivity.class)));
         for (Button button : answerButtons) {
@@ -335,7 +326,7 @@ public final class MainActivity extends AppCompatActivity {
             String text = step.optString("text");
             questionText.setText(text);
             int len = text.length();
-            questionText.setTextSize(len <= 30 ? 21 : len <= 48 ? 19 : len <= 64 ? 18 : 16);
+            questionText.setTextSize(len <= 30 ? 21 : len <= 48 ? 19 : len <= 64 ? 18 : 16); // كامل بلا قص: الصندوق بعرض الشاشة
             if (!"sorry".equals(vm.mood) && !"angry".equals(vm.mood)) setMood("thinking");
             show("question");
         } else if ("announce".equals(type)) {
@@ -366,28 +357,28 @@ public final class MainActivity extends AppCompatActivity {
         announcePanel.setVisibility("announce".equals(screen) ? View.VISIBLE : View.GONE);
         giveUpPanel.setVisibility("giveup".equals(screen) ? View.VISIBLE : View.GONE);
         boolean question = "question".equals(screen);
+        float density = getResources().getDisplayMetrics().density;
+        int genieW = Math.round(("start".equals(screen) ? 166 : question ? 152 : 132) * density);
+        int genieH = Math.round(("start".equals(screen) ? 320 : question ? 293 : 254) * density);
+        android.view.ViewGroup.LayoutParams lp = genieImage.getLayoutParams();
+        if (lp.width != genieW || lp.height != genieH) {
+            lp.width = genieW;
+            lp.height = genieH;
+            genieImage.setLayoutParams(lp);
+        }
         questionBox.setVisibility(question ? View.VISIBLE : View.GONE);
         speechText.setVisibility(question ? View.GONE : View.VISIBLE);
     }
 
-    /** تعبير ثابت طوال السؤال، يتبدل بتلاشٍ متداخل دون اختفاء لحظي. */
+    /** جنّي واحد فقط: تبديل فوري للصورة بلا طبقة تحتية ولا وجه شبحي. */
     private void setMood(String mood) {
         vm.mood = mood;
         speechText.setText(speechFor(mood));
         Bitmap next = images.assetBitmap("genie/char-" + faceFor(mood) + ".png");
         if (next == null) return;
-        Bitmap current = null;
-        if (genieImage.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) {
-            current = ((android.graphics.drawable.BitmapDrawable) genieImage.getDrawable()).getBitmap();
-        }
-        if (current == next) return;
-        if (current != null) {
-            genieUnder.setImageBitmap(current);
-            genieUnder.setAlpha(1f);
-        }
+        genieImage.animate().cancel();
+        genieImage.setAlpha(1f);
         genieImage.setImageBitmap(next);
-        genieImage.setAlpha(0f);
-        genieImage.animate().alpha(1f).setDuration(450).start();
     }
 
     private void watchNetwork() {

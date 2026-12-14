@@ -10,10 +10,8 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.material.materialswitch.MaterialSwitch;
 import com.hayyan.manuda.BuildConfig;
 import com.hayyan.manuda.R;
-import com.hayyan.manuda.ads.AdsManager;
 import com.hayyan.manuda.data.ApiClient;
 import com.hayyan.manuda.data.ImageLoader;
 
@@ -36,18 +34,12 @@ public final class AboutActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.privacyText)).setText(readAsset("privacy.txt"));
         ((TextView) findViewById(R.id.licenseText)).setText(readAsset("license.txt"));
 
-        MaterialSwitch adsSwitch = findViewById(R.id.adsSwitch);
-        adsSwitch.setChecked(AdsManager.adsEnabled(this));
-        adsSwitch.setOnCheckedChangeListener((button, checked) ->
-                AdsManager.setAdsEnabled(this, checked));
 
         View privacyOptions = findViewById(R.id.privacyOptionsButton);
         privacyOptions.setVisibility(View.VISIBLE);
         privacyOptions.setOnClickListener(v -> startActivity(new Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://www.start.io/policy/privacy-policy/"))));
-        findViewById(R.id.adminFromAboutButton).setOnClickListener(v ->
-                startActivity(new Intent(this, AdminActivity.class)));
     }
 
     private String readAsset(String name) {
