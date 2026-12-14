@@ -18,9 +18,12 @@ class Gemini {
   }
   get available() { return this.keys.length > 0; }
 
-  async generateJson(prompt) {
+  async generateJson(prompt, { timeoutMs = 10000, maxAttempts = this.keys.length, deadlineMs = null } = {}) {
     if (!this.available) return null;
-    for (let attempt = 0; attempt < this.keys.length; attempt++) {
+    const deadline = deadlineMs ? Date.now() + deadlineMs : null;
+    for (let attempt = 0; attempt < Math.min(maxAttempts, this.keys.length); attempt++) {
+      const remaining = deadline ? deadline - Date.now() : timeoutMs;
+      if (remaining <= 50) return null;
       const key = this.keys[(this.cursor + attempt) % this.keys.length];
       try {
         const res = await this.fetch(
@@ -32,7 +35,7 @@ class Gemini {
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
             }),
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
           });
         if (res.status === 429 || res.status === 503) continue; // جرّب المفتاح التالي
         if (!res.ok) return null;
@@ -51,10 +54,12 @@ class Gemini {
   async chooseQuestion(candidates, answersSummary) {
     if (!this.available || candidates.length < 2) return null;
     const list = candidates.map((q, i) => `${i}: ${q.text}`).join('\n');
+    // مسار حرج أثناء اللعب: مهلة صارمة ومحاولة واحدة، وإلا الصياغة الحتمية فوراً
     const out = await this.generateJson(
       `أنت محقق في لعبة تخمين شخصيات سودانية. إجابات اللاعب حتى الآن: ${answersSummary || 'لا شيء بعد'}.\n` +
       `اختر السؤال الأنسب تالياً من القائمة فقط، وأعد صياغته بلهجة سودانية طبيعية قصيرة لا تتجاوز 70 حرفاً دون تغيير معناه ودون تلميح لاسم أي شخصية.\n` +
-      `الأسئلة:\n${list}\nأعد JSON فقط: {"index": رقم, "text": "الصياغة"}`);
+      `الأسئلة:\n${list}\nأعد JSON فقط: {"index": رقم, "text": "الصياغة"}`,
+      { timeoutMs: 800, deadlineMs: 800 });
     if (!out || !Number.isInteger(out.index) || !candidates[out.index]) return null;
     const text = typeof out.text === 'string' && out.text.length >= 5 && out.text.length <= 80
       ? out.text : candidates[out.index].text;

@@ -173,6 +173,11 @@ body[data-screen="start"] .speech {
 .answers button:active { background: var(--paper-2); transform: none; box-shadow: none; }
 .answers button.ans-yes { color: var(--green-dark); font-weight: 900; }
 .answers button.ans-dk, .answers button.ans-pyes, .answers button.ans-pno { color: var(--ink-soft); }
+/* المختار يُميَّز فور الضغط قبل وصول الرد، ولا يبهت مع تعطيل الأزرار أثناء الانتظار */
+.answers button.picked, .answers button.picked:disabled {
+  background: var(--paper-2); opacity: 1; color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--green-dark);
+}
 
 button {
   font: inherit; font-size: 1.12rem; font-weight: 800; min-height: 54px;

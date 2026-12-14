@@ -65,6 +65,7 @@ async function api(path, body) {
 const game = window.ManuSession.createGameClient({ request: api });
 function render(step) {
   fail('');
+  document.querySelectorAll('[data-answer].picked').forEach((b) => b.classList.remove('picked'));
   if (step.type === 'question') {
     $('qnum').textContent = step.questionNumber;
     $('progress-fill').style.width = Math.min(100, Math.max(3, step.questionNumber / 30 * 100)) + '%';
@@ -114,14 +115,19 @@ $('btn-again').addEventListener('click', () => guard(start));
 $('btn-again2').addEventListener('click', () => guard(start));
 $('btn-restart').addEventListener('click', () => guard(start));
 document.querySelectorAll('[data-answer]').forEach((btn) => {
-  btn.addEventListener('click', () => guard(async () => {
+  btn.addEventListener('click', () => {
+    if (busy) return;
+    // تغذية بصرية فورية في نفس لحظة الضغط: تمييز المختار قبل انتظار الرد
+    document.querySelectorAll('[data-answer]').forEach((b) => b.classList.toggle('picked', b === btn));
+    guard(async () => {
     // التعبير حسب الإجابة ويبقى ثابتاً طوال السؤال التالي حتى الإجابة التالية — دون مؤقّت إخفاء
     // «لا/غالباً لا» غضب وتفكير، «نعم/غالباً نعم» تفكير، «ما عارف» حيرة لحظية ثم تفكير عند render
     if (btn.dataset.answer === 'dont_know') setMood('unsure');
     else if (btn.dataset.answer === 'no' || btn.dataset.answer === 'probably_no') setMood('angry');
     else setMood('thinking');
     render(await game.answer(btn.dataset.answer));
-  }));
+    });
+  });
 });
 $('btn-correct').addEventListener('click', () => guard(async () => {
   await game.confirm();

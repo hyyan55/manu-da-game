@@ -172,16 +172,25 @@ class PgStore {
     if (patch.announced_slug !== undefined) { vals.push(patch.announced_slug); sets.push(`announced_slug=$${vals.length}`); }
     if (!sets.length) return null;
     vals.push(id);
-    const { rows } = await this.pool.query(
-      `UPDATE sessions SET ${sets.join(',')}, updated_at=now() WHERE id=$${vals.length} RETURNING *`, vals);
-    // سجل إجابات منفصل للتحليل
+    const idParam = vals.length;
+    // استعلام واحد بدل حذف ثم إدخال كل إجابة على حدة (رحلات شبكة متسلسلة إلى Neon
+    // كانت تطيل كل ضغطة): تحديث الجلسة واستبدال سجل إجاباتها في جملة واحدة
     if (patch.state && Array.isArray(patch.state.answers)) {
-      await this.pool.query('DELETE FROM answers WHERE session_id=$1', [id]);
-      for (const a of patch.state.answers) {
-        await this.pool.query('INSERT INTO answers (session_id,question_id,answer) VALUES ($1,$2,$3)',
-          [id, a.questionId, a.answer]);
-      }
+      vals.push(patch.state.answers.map((a) => a.questionId));
+      const qParam = vals.length;
+      vals.push(patch.state.answers.map((a) => a.answer));
+      const aParam = vals.length;
+      const { rows } = await this.pool.query(
+        `WITH u AS (UPDATE sessions SET ${sets.join(',')}, updated_at=now() WHERE id=$${idParam} RETURNING *),
+              d AS (DELETE FROM answers WHERE session_id=$${idParam} RETURNING 1),
+              i AS (INSERT INTO answers (session_id,question_id,answer)
+                    SELECT $${idParam}, q, a FROM unnest($${qParam}::text[], $${aParam}::text[]) AS t(q,a)
+                    RETURNING 1)
+         SELECT * FROM u`, vals);
+      return rows[0] || null;
     }
+    const { rows } = await this.pool.query(
+      `UPDATE sessions SET ${sets.join(',')}, updated_at=now() WHERE id=$${idParam} RETURNING *`, vals);
     return rows[0] || null;
   }
   async close() { await this.pool.end(); }

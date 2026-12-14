@@ -36,13 +36,21 @@ function createApp({ store, gemini, wiki }) {
   const playLimit = rateLimiter({ windowMs: 60_000, max: 360 }); // يتسع لإعادة تشغيل جلسة مسترجعة
   const learnLimit = rateLimiter({ windowMs: 3600_000, max: 10 });
 
+  // ذاكرة مؤقتة للشخصيات المعتمدة: جلب 178 صفاً من Neon في كل ضغطة كان
+  // جزءاً من التأخير. تُبطل فوراً عند اعتماد/رفض/اختيار صورة من المشرف.
+  let charactersCache = null;
+  let charactersCacheAt = 0;
   async function approvedCharacters() {
-    return store.listCharacters('approved');
+    if (charactersCache && Date.now() - charactersCacheAt < 60_000) return charactersCache;
+    charactersCache = await store.listCharacters('approved');
+    charactersCacheAt = Date.now();
+    return charactersCache;
   }
+  function invalidateCharacters() { charactersCache = null; }
 
   // خطوة تالية: المحرك يقرر، والذكاء يختار/يصيغ من المرشحين فقط عند توفره
-  async function advance(session) {
-    const characters = await approvedCharacters();
+  async function advance(session, knownCharacters) {
+    const characters = knownCharacters || await approvedCharacters();
     const state = session.state;
     const step = engine.nextStep(characters, state);
     if (step.type === 'announce') {
@@ -62,7 +70,11 @@ function createApp({ store, gemini, wiki }) {
     let text = question.text;
     if (gemini && gemini.available && !step.question.id.startsWith('sig:')) {
       const summary = state.answers.map((a) => `${a.questionId}=${a.answer}`).join(', ');
-      const picked = await gemini.chooseQuestion(step.candidates, summary);
+      // لا انتظار طويلاً في المسار الحرج: إن تأخر الذكاء عن 800ms تظهر الصياغة الحتمية
+      const picked = await Promise.race([
+        gemini.chooseQuestion(step.candidates, summary).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 800)),
+      ]);
       if (picked) { question = picked.question; text = picked.text; }
     }
     state.pendingQuestionId = question.id;
@@ -91,18 +103,18 @@ function createApp({ store, gemini, wiki }) {
     try {
       const { answer } = req.body || {};
       if (!ANSWERS.includes(answer)) return res.status(400).json({ error: 'invalid_answer' });
-      const session = await store.getSession(req.params.id);
+      const [session, characters] = await Promise.all([
+        store.getSession(req.params.id), approvedCharacters()]);
       if (!session) return res.status(404).json({ error: 'session_not_found' });
       if (session.status !== 'playing' || !session.state.pendingQuestionId) {
         return res.status(404).json({ error: 'session_not_playing' });
       }
-      const characters = await approvedCharacters();
       const state = engine.applyAnswer(
         characters, session.state, session.state.pendingQuestionId, answer);
       // نحفظ علامة التأكيد مع الإجابة لإعادة البناء عند التراجع
       state.answers[state.answers.length - 1].confirmationFor =
         session.state.pendingConfirmationFor || null;
-      const step = await advance({ ...session, state });
+      const step = await advance({ ...session, state }, characters);
       res.json({ sessionId: session.id, ...step });
     } catch (e) { next(e); }
   });
@@ -122,7 +134,7 @@ function createApp({ store, gemini, wiki }) {
         state = engine.applyAnswer(characters, state, a.questionId, a.answer);
         state.answers[state.answers.length - 1].confirmationFor = a.confirmationFor || null;
       }
-      const step = await advance({ ...session, state });
+      const step = await advance({ ...session, state }, characters);
       res.json({ sessionId: session.id, ...step });
     } catch (e) { next(e); }
   });
@@ -292,6 +304,7 @@ function createApp({ store, gemini, wiki }) {
       if (!photoCandidates.includes(chosen)) photoCandidates.push(chosen);
       const c = await store.updateCharacter(req.params.slug,
         { photoUrl: chosen, photoSelected: true, photoCandidates });
+      invalidateCharacters();
       res.json({ ok: true, character: c, message: 'حُفظ اختيارك ✓' });
     } catch (e) { next(e); }
   });
@@ -318,6 +331,7 @@ function createApp({ store, gemini, wiki }) {
         }
       }
       const c = await store.updateCharacter(req.params.slug, patch);
+      invalidateCharacters();
       if (!c) return res.status(404).json({ error: 'not_found' });
       res.json({ ok: true, character: c });
     } catch (e) { next(e); }
@@ -325,6 +339,7 @@ function createApp({ store, gemini, wiki }) {
   app.post('/api/admin/characters/:slug/reject', adminAuth, async (req, res, next) => {
     try {
       const c = await store.updateCharacter(req.params.slug, { status: 'rejected' });
+      invalidateCharacters();
       if (!c) return res.status(404).json({ error: 'not_found' });
       res.json({ ok: true });
     } catch (e) { next(e); }
