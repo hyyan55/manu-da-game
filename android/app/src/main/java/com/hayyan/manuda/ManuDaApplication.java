@@ -3,7 +3,6 @@ package com.hayyan.manuda;
 import android.app.Application;
 import android.content.Intent;
 
-import com.hayyan.manuda.ads.AdsManager;
 import com.hayyan.manuda.ui.CrashActivity;
 
 import java.io.File;
@@ -21,8 +20,6 @@ public final class ManuDaApplication extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
-        // تهيئة الإعلانات قبل أي شاشة كما توثق Start.io.
-        AdsManager.initSdk(this);
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {

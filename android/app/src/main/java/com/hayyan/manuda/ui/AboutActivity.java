@@ -31,6 +31,12 @@ public final class AboutActivity extends AppCompatActivity {
         if (logo != null) ((ImageView) findViewById(R.id.aboutLogo)).setImageBitmap(logo);
         ((TextView) findViewById(R.id.versionText))
                 .setText("الإصدار " + BuildConfig.VERSION_NAME);
+        String diag = getSharedPreferences(
+                com.hayyan.manuda.ads.AdsManager.PREFS, MODE_PRIVATE)
+                .getString(com.hayyan.manuda.ads.AdsManager.KEY_LAST_ERROR, null);
+        ((TextView) findViewById(R.id.adsDiagText)).setText(diag == null
+                ? "حالة الإعلانات: لا تشخيص بعد"
+                : "حالة الإعلانات: " + diag);
         ((TextView) findViewById(R.id.privacyText)).setText(readAsset("privacy.txt"));
         ((TextView) findViewById(R.id.licenseText)).setText(readAsset("license.txt"));
 

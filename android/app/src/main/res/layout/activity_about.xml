@@ -4,7 +4,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/bg_sky" android:layoutDirection="rtl" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="16dp">
+        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="44dp" android:paddingBottom="16dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:background="@drawable/bg_card" android:gravity="center_horizontal"
             android:orientation="vertical" android:padding="20dp">
@@ -16,6 +16,10 @@
             <TextView android:id="@+id/versionText" style="@style/BodyText"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="@color/ink_soft" android:textSize="15sp"/>
+            <TextView android:id="@+id/adsDiagText" style="@style/BodyText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:gravity="center"
+                android:textColor="@color/ink_soft" android:textSize="12sp"/>
             <TextView style="@style/BodyText" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:gravity="center" android:text="لعبة تخمين الشخصيات السودانية المشهورة"
@@ -27,8 +31,6 @@
             android:orientation="vertical" android:padding="18dp">
             <TextView style="@style/TitleText" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="الإعدادات" android:textSize="22sp"/>
-                android:layout_width="match_parent" android:layout_height="56dp"
-                android:text="تفعيل الإعلانات الخفيفة" android:textSize="17sp"/>
             <TextView style="@style/BodyText" android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="إعلانات خفيفة دائمة: بانر أسفل شاشة اللعبة وإعلان بعد انتهاء الجولة فقط، بحد مرة كل 45 ثانية. لا إعلان أثناء الأسئلة."

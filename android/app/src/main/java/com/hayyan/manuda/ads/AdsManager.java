@@ -9,11 +9,14 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.startapp.sdk.ads.banner.BannerFormat;
+import com.startapp.sdk.ads.banner.BannerListener;
 import com.startapp.sdk.ads.banner.BannerRequest;
 import com.startapp.sdk.adsbase.Ad;
 import com.startapp.sdk.adsbase.StartAppAd;
 import com.startapp.sdk.adsbase.StartAppSDK;
 import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
+
+import com.startapp.sdk.adsbase.model.AdPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +35,8 @@ public final class AdsManager {
     private static boolean sdkInitStarted;
     private static final List<Runnable> readyWaiters = new ArrayList<>();
 
+    public static final String PREFS = "ads_diag";
+    public static final String KEY_LAST_ERROR = "last_ad_error";
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ViewGroup bannerContainer;
@@ -49,6 +54,8 @@ public final class AdsManager {
     public static synchronized void initSdk(Context context) {
         if (sdkInitStarted) return;
         sdkInitStarted = true;
+        Log.i(TAG, "init Start.io SDK appId=" + AdsConfig.STARTIO_APP_ID
+                + " testAds=" + AdsConfig.TEST_ADS);
         StartAppSDK.setTestAdsEnabled(AdsConfig.TEST_ADS);
         StartAppSDK.initParams(context.getApplicationContext(), AdsConfig.STARTIO_APP_ID)
                 .setReturnAdsEnabled(false)
@@ -94,12 +101,31 @@ public final class AdsManager {
 
     private void loadBanner() {
         if (destroyed || bannerLoaded || bannerContainer == null) return;
+        Log.i(TAG, "requesting banner");
         new BannerRequest(activity.getApplicationContext())
                 .setAdFormat(BannerFormat.BANNER)
+                .setAdPreferences(new AdPreferences())
                 .load((creator, error) -> activity.runOnUiThread(() -> {
                     if (destroyed || activity.isFinishing()) return;
                     if (creator != null) {
-                        View adView = creator.create(activity, null);
+                        View adView = creator.create(activity.getApplicationContext(),
+                                new BannerListener() {
+                                    @Override public void onReceiveAd(View banner) {
+                                        Log.i(TAG, "banner onReceiveAd");
+                                        saveDiag("banner received");
+                                    }
+                                    @Override public void onFailedToReceiveAd(View banner) {
+                                        Log.e(TAG, "banner onFailedToReceiveAd");
+                                        saveDiag("banner view failed to receive");
+                                    }
+                                    @Override public void onImpression(View banner) {
+                                        Log.i(TAG, "banner impression");
+                                        saveDiag("banner impression");
+                                    }
+                                    @Override public void onClick(View banner) {
+                                        Log.i(TAG, "banner click");
+                                    }
+                                });
                         adView.setLayoutParams(new ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -108,7 +134,8 @@ public final class AdsManager {
                         bannerLoaded = true;
                         Log.i(TAG, "banner loaded");
                     } else {
-                        Log.w(TAG, "banner failed: " + error + ", retrying");
+                        Log.e(TAG, "banner request failed: " + error + ", retrying");
+                        saveDiag("banner request failed: " + error);
                         handler.postDelayed(this::loadBanner, BANNER_RETRY_MS);
                     }
                 }));
@@ -118,8 +145,14 @@ public final class AdsManager {
         if (interstitial != null) return;
         interstitial = new StartAppAd(activity);
         interstitial.loadAd(new AdEventListener() {
-            @Override public void onReceiveAd(Ad ad) { interstitialReady = true; }
+            @Override public void onReceiveAd(Ad ad) {
+                interstitialReady = true;
+                Log.i(TAG, "interstitial loaded");
+            }
             @Override public void onFailedToReceiveAd(Ad ad) {
+                String msg = ad != null ? ad.getErrorMessage() : "null ad";
+                Log.e(TAG, "interstitial failed: " + msg);
+                saveDiag("interstitial failed: " + msg);
                 interstitialReady = false;
                 interstitial = null;
                 handler.postDelayed(AdsManager.this::preloadInterstitial, BANNER_RETRY_MS);
@@ -139,6 +172,15 @@ public final class AdsManager {
         } else {
             preloadInterstitial();
         }
+    }
+
+    private void saveDiag(String message) {
+        try {
+            activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_LAST_ERROR,
+                            new java.util.Date() + " — " + message)
+                    .apply();
+        } catch (Throwable ignored) {}
     }
 
     public void pause() {

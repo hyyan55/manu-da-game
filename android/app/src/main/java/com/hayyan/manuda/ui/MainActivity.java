@@ -93,6 +93,9 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // تهيئة Start.io من النشاط قبل setContentView كما في مثالهم الرسمي،
+        // لا من Application (صندوق الموافقة يحتاج نشاطاً).
+        AdsManager.initSdk(this);
         setContentView(R.layout.activity_main);
         vm = new ViewModelProvider(this).get(GameViewModel.class);
         api = new ApiClient(this);
