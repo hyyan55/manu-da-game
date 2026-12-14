@@ -14,3 +14,14 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ManuDa"
 include ":app"
+
+// Surface CI build failures as annotations (logs need admin rights to read).
+gradle.buildFinished { result ->
+    if (result.failure != null) {
+        def t = result.failure
+        while (t != null) {
+            println "::error::BUILDFAIL ${t.class.name}: ${String.valueOf(t.message).replaceAll(/\s+/, ' ').take(900)}"
+            t = t.cause
+        }
+    }
+}
