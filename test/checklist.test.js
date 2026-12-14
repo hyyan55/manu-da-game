@@ -31,7 +31,7 @@ test('صور: عدة مرشحات وقص وجه وافتراضية عند الغ
 
 test('أدمن: JSON مطوي فعلاً وأزرار واضحة وبلا كاش', () => {
   assert.ok(!admin.includes("el('details')"));
-  assert.ok(admin.includes('area.hidden = true'));
+  assert.ok(admin.includes('let area = null'), 'JSON لا يُنشأ إلا بالضغط');
   assert.ok(admin.includes('[hidden] { display: none !important; }'));
   assert.ok(server.includes("Cache-Control', 'no-store'"), 'صفحة الأدمن بلا كاش');
   assert.ok(admin.includes('اعتماد') && admin.includes('رفض'));

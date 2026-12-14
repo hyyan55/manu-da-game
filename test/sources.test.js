@@ -164,7 +164,7 @@ test('أدمن مضغوط: عنوان سطر واحد ووصف سطرين وJSON
   assert.ok(html.includes('المزيد'));
   assert.ok(!html.includes("el('a', null, 'المصدر ↗')"), 'لا مصدر مكرر الاسم');
   assert.ok(!html.includes("el('details')"), 'لا details أصلاً');
-  assert.ok(html.includes('area.hidden = true'), 'JSON مخفي افتراضياً');
+  assert.ok(html.includes('let area = null'), 'JSON لا يُنشأ في DOM إلا بالضغط');
   assert.ok(html.includes('[hidden] { display: none !important; }'), 'hidden يُخفى فعلاً');
   assert.ok(html.includes('photo-grid'), 'شبكة صور مرشحة');
   assert.ok(html.includes('object-position: 50% 12%'), 'قص يركز على الوجه');

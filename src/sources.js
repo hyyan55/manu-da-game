@@ -194,21 +194,24 @@ function imageDimensions(buf) {
   return null;
 }
 
-function inspectImageBytes(input) {
+function inspectImageBytes(input, totalBytes) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(input || []);
+  // فحص بثّي جزئي: الرأس يكفي للأبعاد، والحجم الكلي لحساب بايت/بكسل —
+  // صورة حقيقية كبيرة لا تُرفض لمجرد كبرها ولا تُحمّل كاملة في الذاكرة
+  const total = Math.max(buf.length, totalBytes || 0);
   const dims = imageDimensions(buf);
   if (!dims || !dims.width || !dims.height)
-    return { ok: false, reason: 'not-image', bytes: buf.length };
+    return { ok: false, reason: 'not-image', bytes: total };
   const { width, height } = dims;
-  const bpp = buf.length / (width * height);
+  const bpp = total / (width * height);
   const aspect = width / height;
-  if (Math.min(width, height) < 180) return { ok: false, reason: 'too-small', width, height, bytes: buf.length, bpp };
-  if (aspect > 3.2 || aspect < 0.31) return { ok: false, reason: 'logo-aspect', width, height, bytes: buf.length, bpp };
-  if (buf.length < 6000) return { ok: false, reason: 'tiny-file', width, height, bytes: buf.length, bpp };
+  if (Math.min(width, height) < 180) return { ok: false, reason: 'too-small', width, height, bytes: total, bpp };
+  if (aspect > 3.2 || aspect < 0.31) return { ok: false, reason: 'logo-aspect', width, height, bytes: total, bpp };
+  if (total < 6000) return { ok: false, reason: 'tiny-file', width, height, bytes: total, bpp };
   // شبه بيضاء/فارغة: أبعاد كبيرة وحجم ضئيل (العربية: 0.007 بايت/بكسل)
   if (width * height > 200_000 && bpp < 0.025)
-    return { ok: false, reason: 'near-blank', width, height, bytes: buf.length, bpp };
-  return { ok: true, width, height, bytes: buf.length, bpp };
+    return { ok: false, reason: 'near-blank', width, height, bytes: total, bpp };
+  return { ok: true, width, height, bytes: total, bpp };
 }
 
 // صورة حقيقية: GET فعلي + نوع صورة + فحص بايتات (لا HEAD ولا 200 فقط)
@@ -220,10 +223,9 @@ async function verifyPhoto(fetchFn, url) {
     if (status < 200 || status >= 300) return false;
     const ct = contentType(res);
     if (ct && !ct.startsWith('image/')) return false;
-    if (typeof res.arrayBuffer !== 'function') return false;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > 10 * 1024 * 1024) return false;
-    return inspectImageBytes(buf).ok;
+    const { buf, total } = await readPartial(res,
+      { keep: 1024 * 1024, maxTotal: 80 * 1024 * 1024 });
+    return inspectImageBytes(buf, total).ok;
   } catch { return false; }
 }
 
@@ -426,6 +428,54 @@ async function readCapped(res, cap) {
   throw { reason: 'unreachable' };
 }
 
+// قراءة جزئية بثّية: نحتفظ بالرأس فقط ونعدّ الحجم الكلي دون تخزينه،
+// فلا صورة/صفحة عملاقة تستنزف الذاكرة ولا تُرفض صورة حقيقية لكبرها.
+// stopAtKeep: للصفحات يكفي الرأس (og:image فيه) فنوقف القراءة مبكراً.
+async function readPartial(res, { keep = 1024 * 1024, maxTotal = 80 * 1024 * 1024,
+  stopAtKeep = false } = {}) {
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = []; let kept = 0, total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > maxTotal) { try { await reader.cancel(); } catch { /* تجاهل */ }
+        throw { reason: 'too-large' }; }
+      if (kept < keep) {
+        const slice = value.subarray(0, keep - kept);
+        chunks.push(Buffer.from(slice)); kept += slice.length;
+        if (stopAtKeep && kept >= keep) {
+          try { await reader.cancel(); } catch { /* تجاهل */ }
+          break;
+        }
+      }
+    }
+    return { buf: Buffer.concat(chunks), total };
+  }
+  let buf;
+  if (typeof res.arrayBuffer === 'function')
+    buf = Buffer.from(await res.arrayBuffer());
+  else if (typeof res.text === 'function')
+    buf = Buffer.from(await res.text());
+  else throw { reason: 'unreachable' };
+  if (buf.length > maxTotal) throw { reason: 'too-large' };
+  return { buf: buf.subarray(0, keep), total: buf.length };
+}
+
+// نسخة أصغر من نفس صورة pinimg إن وُجدت (originals/1200x -> 736x):
+// أخف على الهاتف ونفس الصورة، وتُفضّل على الأصلية العملاقة
+function pinimgSmaller(url) {
+  try {
+    const u = new URL(url);
+    if (!/(^|\.)pinimg\.com$/i.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/(originals|(\d+)x)\/(.+)$/);
+    if (!m || (m[2] && Number(m[2]) <= 736)) return null;
+    u.pathname = '/736x/' + m[3];
+    return u.href;
+  } catch { return null; }
+}
+
 // مرشحات الصورة من صفحة نهائية: og/twitter أولاً، ثم رابط صورة مضمّن
 // في معاملات الرابط/الصفحة (نتائج صور Google: imgurl=)، ثم أكبر <img>
 function pageImageCandidates(html, finalUrl) {
@@ -468,7 +518,7 @@ const RESOLVE_MESSAGES = {
   'too-many-redirects': 'الرابط يحوّل مرات كثيرة فتوقفنا، جرّب رابط الصورة المباشر',
   'timeout': 'انتهت مهلة جلب الرابط، حاول مجدداً',
   'unreachable': 'تعذّر الوصول للرابط، تأكد أنه شغال وحاول مجدداً',
-  'too-large': 'الملف المرتبط كبير جداً ليكون صورة شخصية',
+  'too-large': 'الملف المرتبط ضخم جداً (أكبر من 80MB) فلا يصلح صورة شخصية',
   'no-image-in-page': 'فتحنا الرابط لكن ما لقينا صورة رئيسية في الصفحة، الصق رابط الصورة المباشر',
   'image-not-real': 'الصورة المستخرجة ليست صورة حقيقية صالحة (شعار/نائبة/صغيرة)',
   'not-image': 'الرابط لا يشير لصورة ولا لصفحة فيها صورة',
@@ -489,23 +539,37 @@ async function resolvePhotoLink(fetchFn, rawUrl, opts = {}) {
   try {
     if (ct.startsWith('image/')) {
       if (looksLikeLogo(first.finalUrl)) return fail('image-not-real');
-      const buf = await readCapped(first.res, 10 * 1024 * 1024);
-      return inspectImageBytes(buf).ok
-        ? { ok: true, url: first.finalUrl, via: 'direct', message: 'صورة صالحة' }
-        : fail('image-not-real');
+      const { buf, total } = await readPartial(first.res,
+        { keep: 1024 * 1024, maxTotal: 80 * 1024 * 1024 });
+      if (!inspectImageBytes(buf, total).ok) return fail('image-not-real');
+      // نسخة pinimg أصغر من نفس الصورة تُفضّل إن كانت حية وصالحة
+      const smaller = pinimgSmaller(first.finalUrl);
+      if (smaller && await verifyPhoto(fetchFn, smaller))
+        return { ok: true, url: smaller, via: 'direct', message: 'صورة صالحة' };
+      return { ok: true, url: first.finalUrl, via: 'direct', message: 'صورة صالحة' };
     }
     if (ct && !/text\/html|application\/xhtml/.test(ct)) return fail('not-image');
-    const html = (await readCapped(first.res, 1024 * 1024)).toString('utf8');
+    // صفحة Pinterest ونحوها أكبر من 1MB: نقرأ الرأس فقط ولا نرفضها لكبرها
+    const html = (await readPartial(first.res,
+      { keep: 1536 * 1024, maxTotal: 80 * 1024 * 1024, stopAtKeep: true })).buf.toString('utf8');
     const candidates = pageImageCandidates(html, first.finalUrl);
     if (!candidates.length) return fail('no-image-in-page');
+    // نسخة pinimg أصغر تُجرّب قبل الأصلية العملاقة
+    const expanded = [];
     for (const cand of candidates) {
+      const smaller = pinimgSmaller(cand);
+      if (smaller) expanded.push(smaller);
+      expanded.push(cand);
+    }
+    for (const cand of expanded) {
       try {
         const got = await safeFetch(fetchFn, cand, opts);
         if (got.status < 200 || got.status >= 300) continue;
         const ict = contentType(got.res);
         if (ict && !ict.startsWith('image/')) continue;
-        const buf = await readCapped(got.res, 10 * 1024 * 1024);
-        if (inspectImageBytes(buf).ok)
+        const { buf, total } = await readPartial(got.res,
+          { keep: 1024 * 1024, maxTotal: 80 * 1024 * 1024 });
+        if (inspectImageBytes(buf, total).ok)
           return { ok: true, url: got.finalUrl, via: 'page',
             message: 'استخرجنا الصورة من الرابط وأُضيفت واختيرت ✓' };
       } catch { /* مرشحة فاشلة لا توقف الباقي */ }
@@ -518,5 +582,5 @@ module.exports = {
   sourceLabel, sourceLabels, sourceKey, dedupeSources, verifyUrl, cleanSources,
   extractOgImage, extractInlineImages, looksLikeLogo, findPhotoFromSources,
   collectPhotoCandidates, dedupePhotos, verifyPhoto, inspectImageBytes,
-  resolvePhotoLink, pageImageCandidates, isPublicIp, assertPublicUrl,
+  resolvePhotoLink, pageImageCandidates, isPublicIp, assertPublicUrl, pinimgSmaller, readPartial,
 };
