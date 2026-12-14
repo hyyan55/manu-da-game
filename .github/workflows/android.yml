@@ -1,0 +1,67 @@
+name: Android APK (Gradle)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Generate bundled assets and icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 android/bundle-assets.py
+          python3 android/generate-icons.py
+          mkdir -p android/app/src/main/res/font
+          curl -fsSL -o android/app/src/main/res/font/cairo.ttf \
+            "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf"
+          ls -lh android/app/src/main/res/font/cairo.ttf
+          find android/app/src/main/assets -type f | wc -l
+
+      - name: Build release APK with Gradle/AGP
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "built: $APK"
+          cp "$APK" dist/manu-da-v3.0.5-unsigned.apk
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manu-da-v3.0.5-unsigned
+          path: dist/manu-da-v3.0.5-unsigned.apk
+
+      - name: Publish APK as release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v3.0.5
+          name: "منو ده؟ Android v3.0.5 (unsigned, CI)"
+          files: dist/manu-da-v3.0.5-unsigned.apk
