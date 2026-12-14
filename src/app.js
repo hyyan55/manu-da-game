@@ -1,5 +1,6 @@
 'use strict';
 const path = require('node:path');
+const crypto = require('node:crypto');
 const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
@@ -22,6 +23,7 @@ function rateLimiter({ windowMs, max }) {
 function createApp({ store, gemini, wiki }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '32kb' }));
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
@@ -135,21 +137,80 @@ function createApp({ store, gemini, wiki }) {
     } catch (e) { next(e); }
   });
 
-  // ===== لوحة مراجعة المشرف =====
-  function adminAuth(req, res, next) {
+  // ===== لوحة مراجعة المشرف: دخول داخل الموقع بجلسة موقعة، بلا Basic Auth =====
+  const ADMIN_COOKIE = 'manu_admin';
+  const SESSION_MS = 7 * 24 * 3600_000;
+  const adminUsername = () => process.env.ADMIN_USERNAME || 'admin';
+  const safeEqual = (a, b) => crypto.timingSafeEqual(
+    crypto.createHash('sha256').update(String(a)).digest(),
+    crypto.createHash('sha256').update(String(b)).digest());
+  const sessionKey = (password) =>
+    crypto.createHash('sha256').update('manu-da-admin-session:' + password).digest();
+  function makeSessionToken(username, password) {
+    const payload = Buffer.from(JSON.stringify({ u: username, exp: Date.now() + SESSION_MS }))
+      .toString('base64url');
+    const sig = crypto.createHmac('sha256', sessionKey(password)).update(payload).digest('base64url');
+    return payload + '.' + sig;
+  }
+  function validSession(req) {
     const password = process.env.ADMIN_PASSWORD;
-    if (!password) return res.status(503).json({ error: 'admin_disabled' });
-    const header = req.headers.authorization || '';
-    const [scheme, encoded] = header.split(' ');
-    if (scheme === 'Basic' && encoded) {
-      const [, pass] = Buffer.from(encoded, 'base64').toString().split(':');
-      if (pass === password) return next();
+    if (!password) return false;
+    const cookies = Object.fromEntries((req.headers.cookie || '').split(';')
+      .map((c) => c.trim().split(/=(.*)/s).slice(0, 2)).filter((c) => c[0]));
+    const token = cookies[ADMIN_COOKIE] || '';
+    const [payload, sig] = token.split('.');
+    if (!payload || !sig) return false;
+    const expected = crypto.createHmac('sha256', sessionKey(password)).update(payload).digest('base64url');
+    if (!safeEqual(sig, expected)) return false;
+    try {
+      const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+      return data.u === adminUsername() && data.exp > Date.now();
+    } catch { return false; }
+  }
+  function sessionCookie(req, value, maxAgeSec) {
+    const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    return `${ADMIN_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}` +
+      (secure ? '; Secure' : '');
+  }
+  function adminAuth(req, res, next) {
+    if (!process.env.ADMIN_PASSWORD) {
+      return res.status(503).json({ error: 'admin_disabled', message: 'لوحة المشرف غير مفعلة حالياً' });
     }
-    res.set('WWW-Authenticate', 'Basic realm="admin"');
-    return res.status(401).json({ error: 'unauthorized' });
+    if (!validSession(req)) {
+      return res.status(401).json({ error: 'unauthorized', message: 'سجّل الدخول أولاً' });
+    }
+    next();
   }
 
-  app.get('/admin', adminAuth, (req, res) => {
+  // تحديد محاولات الدخول الفاشلة: 10 لكل IP خلال 15 دقيقة
+  const loginFails = new Map();
+  app.post('/api/admin/login', (req, res) => {
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password) {
+      return res.status(503).json({ error: 'admin_disabled', message: 'لوحة المشرف غير مفعلة حالياً' });
+    }
+    const now = Date.now();
+    const fails = (loginFails.get(req.ip) || []).filter((t) => now - t < 15 * 60_000);
+    if (fails.length >= 10) {
+      return res.status(429).json({ error: 'rate_limited', message: 'محاولات كثيرة، انتظر 15 دقيقة ثم حاول مجدداً' });
+    }
+    const { username, password: given } = req.body || {};
+    const okUser = safeEqual(username || '', adminUsername());
+    const okPass = safeEqual(given || '', password);
+    if (!okUser || !okPass) {
+      fails.push(now); loginFails.set(req.ip, fails);
+      return res.status(401).json({ error: 'invalid_credentials', message: 'اسم المستخدم أو كلمة السر غير صحيحة' });
+    }
+    loginFails.delete(req.ip);
+    res.set('Set-Cookie', sessionCookie(req, makeSessionToken(adminUsername(), password), SESSION_MS / 1000));
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/logout', (req, res) => {
+    res.set('Set-Cookie', sessionCookie(req, '', 0));
+    res.json({ ok: true });
+  });
+
+  app.get('/admin', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
   });
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {

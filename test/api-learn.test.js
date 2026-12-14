@@ -94,7 +94,12 @@ test('خط التعلم بمحاكاة ويكيبيديا وGemini: pending ثم
   // لوحة المشرف محمية
   const noAuth = await fetch(base + '/api/admin/pending');
   assert.strictEqual(noAuth.status, 401);
-  const auth = { authorization: 'Basic ' + Buffer.from('admin:test-admin-pass').toString('base64') };
+  const loginRes = await fetch(base + '/api/admin/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password: 'test-admin-pass' }),
+  });
+  assert.strictEqual(loginRes.status, 200);
+  const auth = { cookie: loginRes.headers.get('set-cookie').split(';')[0] };
   const approved = await post(base, `/api/admin/characters/${encodeURIComponent(pending[0].slug)}/approve`, {}, auth);
   assert.strictEqual(approved.data.ok, true);
   assert.ok((await store.listCharacters('approved')).some((c) => c.slug === pending[0].slug));

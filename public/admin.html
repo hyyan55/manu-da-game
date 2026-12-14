@@ -30,11 +30,46 @@
   .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 14px; }
   button.reject { border-color: #f0c6c0; color: #b42318; background: #fff7f6; }
   .empty { text-align: center; color: #667085; padding: 24px 0; }
+  .login-card { max-width: 400px; margin: 8vh auto 0; text-align: center; }
+  .login-card .badge { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%;
+    background: #101d35; color: #d5b45c; display: grid; place-items: center; font-size: 1.7rem;
+    border: 3px solid #d5b45c; }
+  .login-card label { display: block; text-align: right; font-weight: 600; margin: 14px 0 6px; }
+  .login-card input { text-align: right; margin-bottom: 0; }
+  .login-card input:focus { outline: 2px solid #2878e8; border-color: #2878e8; }
+  .pass-wrap { position: relative; }
+  .pass-wrap input { padding-left: 64px; }
+  .toggle-pass { position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
+    width: auto; border: none; background: none; color: #2878e8; font-size: .9rem; padding: 6px 8px; }
+  .login-error { background: #fef3f2; border: 1px solid #f0c6c0; color: #b42318;
+    border-radius: 12px; padding: 10px 14px; margin: 14px 0 0; display: none; }
+  .login-card button.primary { margin-top: 18px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  .logout { width: auto; flex: none; font-size: .95rem; padding: 9px 16px; }
 </style>
 </head>
 <body>
-<main class="card">
-  <h1>مراجعة الشخصيات المتعلمة</h1>
+<main class="card login-card" id="login-view" hidden>
+  <div class="badge">🔐</div>
+  <h1>لوحة المشرف</h1>
+  <p class="lead">سجّل الدخول لمراجعة الشخصيات المتعلمة</p>
+  <form id="login-form">
+    <label for="username">اسم المستخدم</label>
+    <input id="username" name="username" autocomplete="username" required>
+    <label for="password">كلمة السر</label>
+    <div class="pass-wrap">
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" class="toggle-pass" id="toggle-pass">إظهار</button>
+    </div>
+    <p class="login-error" id="login-error" role="alert"></p>
+    <button type="submit" class="primary" id="login-btn">تسجيل الدخول</button>
+  </form>
+</main>
+<main class="card" id="panel-view" hidden>
+  <div class="panel-head">
+    <h1>مراجعة الشخصيات المتعلمة</h1>
+    <button class="ghost logout" id="logout-btn">تسجيل خروج</button>
+  </div>
   <p class="lead">شخصيات كتبها لاعبون وبحث عنها النظام. راجع الاسم والصورة والمصدر والصفات، فلا تدخل اللعب إلا بعد اعتمادك.</p>
   <div id="list">جارٍ التحميل…</div>
 </main>
@@ -51,9 +86,50 @@ function el(tag, cls, text) {
   return n;
 }
 
+const loginView = document.getElementById('login-view');
+const panelView = document.getElementById('panel-view');
+function showLogin(message) {
+  panelView.hidden = true; loginView.hidden = false;
+  const err = document.getElementById('login-error');
+  err.textContent = message || '';
+  err.style.display = message ? 'block' : 'none';
+}
+document.getElementById('toggle-pass').addEventListener('click', (e) => {
+  const input = document.getElementById('password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  e.target.textContent = show ? 'إخفاء' : 'إظهار';
+});
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { showLogin(data.message || 'تعذّر تسجيل الدخول، حاول مجدداً'); return; }
+    document.getElementById('password').value = '';
+    load();
+  } catch { showLogin('تعذّر الاتصال بالسيرفر، حاول مجدداً'); }
+  finally { btn.disabled = false; }
+});
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+  showLogin('');
+});
+
 async function load() {
   const res = await fetch('/api/admin/pending');
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { showLogin(''); return; }
+  if (res.status === 503) { showLogin(data.message || 'لوحة المشرف غير مفعلة حالياً'); return; }
+  loginView.hidden = true; panelView.hidden = false;
   const list = document.getElementById('list');
   list.innerHTML = '';
   if (!data.pending || !data.pending.length) {
@@ -116,15 +192,17 @@ async function load() {
       const raw = area.value.trim();
       if (raw) { try { edit = JSON.parse(raw); } catch { alert('JSON غير صالح'); return; } }
       approve.disabled = reject.disabled = true;
-      await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
+      const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/approve`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ edit }),
       });
+      if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
       load();
     });
     reject.addEventListener('click', async () => {
       approve.disabled = reject.disabled = true;
-      await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/reject`, { method: 'POST' });
+      const r = await fetch(`/api/admin/characters/${encodeURIComponent(c.slug)}/reject`, { method: 'POST' });
+      if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
       load();
     });
     actions.append(approve, reject);
