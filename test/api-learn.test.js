@@ -8,6 +8,7 @@ const { FileStore } = require('../src/store');
 const { createApp } = require('../src/app');
 const { characters } = require('../src/seed-data');
 const { QUESTIONS, valueOf } = require('../src/questions');
+const { genderizeText } = require('../src/gender');
 const { Gemini } = require('../src/gemini');
 
 async function startServer(t, { wiki, gemini } = {}) {
@@ -35,9 +36,12 @@ const post = async (base, p, body, headers = {}) => {
 test('API الجلسات: جولة كاملة حتى إعلان جزمي مع صورة، دون تسريب مرشح', async (t) => {
   const { base } = await startServer(t);
   const target = characters.find((c) => c.name === 'عبد الفتاح البرهان');
-  const textToQuestion = new Map(QUESTIONS.map((q) => [q.text, q.id]));
+  const textToQuestion = new Map();
+  for (const q of QUESTIONS) for (const male of [true, false, null])
+    textToQuestion.set(genderizeText(q.text, male), q.id);
   for (const c of characters) (c.sigs || [c.sig]).filter(Boolean)
-  .forEach((q, i) => textToQuestion.set(q, i === 0 ? 'sig:' + c.slug : `sig:${c.slug}#${i}`));
+    .forEach((q, i) => textToQuestion.set(genderizeText(q, c.male),
+      i === 0 ? 'sig:' + c.slug : `sig:${c.slug}#${i}`));
 
   let { data: step } = await post(base, '/api/sessions');
   const sessionId = step.sessionId;

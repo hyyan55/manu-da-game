@@ -6,6 +6,7 @@ const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
 const { cleanSources, collectPhotoCandidates, dedupeSources } = require('./sources');
 const { normalizePhotoChoice } = require('./photo-choice');
+const { genderizeText } = require('./gender');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -150,7 +151,8 @@ function validateExtract(raw) {
   const cleanSig = (q) => typeof q === 'string' && q.trim().length >= 8 &&
     q.trim().length <= 90 && q.includes('؟') ? q.trim() : null;
   const sigs = [...new Set([...(Array.isArray(raw.sigs) ? raw.sigs : []), raw.sig]
-    .map(cleanSig).filter(Boolean))].slice(0, 4);
+    .map(cleanSig).filter(Boolean)
+    .map((q) => genderizeText(q, raw.male !== false)))].slice(0, 4);
   // حقائق منظمة بمفاتيح معروفة فقط وقيم مقصوصة
   const FACT_KEYS = ['nickname', 'birthPlace', 'city', 'affiliation', 'role',
     'famousWorks', 'awards', 'distinctive', 'occupation', 'notableWorks', 'teams',

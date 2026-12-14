@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const express = require('express');
 const engine = require('./engine');
 const { FIELDS } = require('./questions');
+const { genderizeText } = require('./gender');
+const { TRAIT_LABELS } = require('./trait-labels');
 const { learnCharacter, refreshPendingCharacter } = require('./learn');
 const { sourceLabels, verifyPhoto, resolvePhotoLink } = require('./sources');
 const { notifyPendingCharacter, handleTelegramUpdate } = require('./telegram');
@@ -73,14 +75,23 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
     }
     let question = step.question;
     let text = question.text;
+    // صياغة الجنس بحسب ما أجابه اللاعب عن «هل الشخصية رجل؟»:
+    // مذكر للرجل ومؤنث للمرأة، وقبل معرفته تبقى صيغة «الشخصية»
+    const maleAnswer = state.answers.find((a) => a.questionId === 'male');
+    const knownMale = !maleAnswer ? null
+      : ['yes', 'probably_yes'].includes(maleAnswer.answer) ? true
+      : ['no', 'probably_no'].includes(maleAnswer.answer) ? false : null;
+    const genderizeQuestion = (q) => (q.id.startsWith('trait_') || q.id.startsWith('era_'))
+      ? genderizeText(q.text, knownMale) : q.text;
+    text = genderizeQuestion(question);
     if (gemini && gemini.available && !step.question.id.startsWith('sig:')) {
       const summary = state.answers.map((a) => `${a.questionId}=${a.answer}`).join(', ');
       // لا انتظار طويلاً في المسار الحرج: إن تأخر الذكاء عن 800ms تظهر الصياغة الحتمية
       const picked = await Promise.race([
-        gemini.chooseQuestion(step.candidates, summary).catch(() => null),
+        gemini.chooseQuestion(step.candidates.map((q) => ({ ...q, text: genderizeQuestion(q) })), summary).catch(() => null),
         new Promise((resolve) => setTimeout(() => resolve(null), 800)),
       ]);
-      if (picked) { question = picked.question; text = picked.text; }
+      if (picked) { question = picked.question; text = genderizeText(picked.text, knownMale); }
     }
     state.pendingQuestionId = question.id;
     state.pendingConfirmationFor = step.confirmation ? step.confirmationFor : null;
@@ -320,8 +331,18 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
         return { ...fresh, sources: sourceLabels(fresh.sources || []) };
       }));
   }
+  // عرض الأدمن بصيغة جنس الشخصية: صفات وأسئلة مميزة مذكرة للرجل ومؤنثة للمرأة
+  function presentCharacter(c) {
+    return { ...c,
+      sig: c.sig ? genderizeText(c.sig, c.male) : c.sig,
+      sigs: (c.sigs || []).map((q) => genderizeText(q, c.male)),
+      traitLabels: (c.traits || []).filter((t) => TRAIT_LABELS[t])
+        .map((t) => genderizeText(TRAIT_LABELS[t], c.male)),
+    };
+  }
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
-    try { res.json({ pending: await refreshedPending() }); } catch (e) { next(e); }
+    try { res.json({ pending: (await refreshedPending()).map(presentCharacter) }); }
+    catch (e) { next(e); }
   });
   // كل الشخصيات الموجودة: المعتمدة في اللعب + المنتظرة (+ المرفوضة للتصفية)
   // مع إحصاءات صح/غلط/بحث وآخر مرة، والمنتظرة محدّثة كقسم القبول
@@ -331,7 +352,7 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
       const freshBySlug = new Map(pending.map((c) => [c.slug, c]));
       const characters = all.map((c) => freshBySlug.get(c.slug) ||
         { ...c, sources: sourceLabels(c.sources || []) });
-      res.json({ characters, pending });
+      res.json({ characters: characters.map(presentCharacter), pending: pending.map(presentCharacter) });
     } catch (e) { next(e); }
   });
   // اختيار المشرف للصورة يُحفظ فور الضغط في القاعدة لا عند الاعتماد فقط،

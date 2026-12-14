@@ -2,6 +2,7 @@
 // محرك هجين: ترشيح احتمالي حتمي من الصفات. الذكاء الاصطناعي (في طبقة التطبيق)
 // يختار/يصيغ فقط من بين أسئلة مرشحة يولّدها هذا المحرك، ولا يخترع مرشحاً.
 const { QUESTIONS, QUESTION_BY_ID, valueOf, characterSigs, sigQuestionId } = require('./questions');
+const { genderizeText } = require('./gender');
 
 const CONFIG = {
   maxQuestions: 30, minQuestions: 10, announceProbability: 0.88,
@@ -125,7 +126,22 @@ function fieldConfidence(scored) {
  * يعيد: { type:'question', question, candidates:[أسئلة بديلة للذكاء], confirmation:boolean }
  *     أو { type:'announce', character } أو { type:'give_up' }
  */
-function nextStep(allCharacters, state) {
+// صياغة أسئلة الصفات بحسب جنس أجابه اللاعب: مذكر للرجل ومؤنث للمرأة،
+// وقبل معرفته تبقى صيغة «الشخصية» حتى لا تتسرب معلومة من الصياغة
+function genderizeStep(step, answers) {
+  if (step.type !== 'question') return step;
+  const maleAnswer = answers.find((a) => a.questionId === 'male');
+  const knownMale = !maleAnswer ? null
+    : ['yes', 'probably_yes'].includes(maleAnswer.answer) ? true
+    : ['no', 'probably_no'].includes(maleAnswer.answer) ? false : null;
+  if (knownMale === null) return step;
+  const fix = (q) => (q.id.startsWith('trait_') || q.id.startsWith('era_'))
+    ? { ...q, text: genderizeText(q.text, knownMale) } : q;
+  return { ...step, question: fix(step.question),
+    candidates: (step.candidates || []).map(fix) };
+}
+
+function nextStepInner(allCharacters, state) {
   const answers = state.answers || [];
   const asked = new Set(answers.map((a) => a.questionId));
   // الشخصيات المعلنة خطأً مستبعدة نهائياً من بقية الجولة
@@ -175,13 +191,13 @@ function nextStep(allCharacters, state) {
     // سؤال المتصدر المميز أولاً؛ أسئلة المنافسين المميزة فقط إن سُئل سؤاله وكان المنافس قريباً فعلاً
     // عدة أسئلة مميزة للمتصدر: إن أخطأ اللاعب/لم يعرف واحداً بقي غيره للتأكيد
     const topSigsLeft = characterSigs(top.character)
-      .map((text, i) => ({ text, id: sigQuestionId(top.character.slug, i) }))
+      .map((text, i) => ({ text: genderizeText(text, top.character.male), id: sigQuestionId(top.character.slug, i) }))
       .filter((x) => !asked.has(x.id));
     const sigPool = topSigsLeft.length ? [top]
       : scored.slice(1, 3).filter((s) => s.probability >= 0.15);
     const sigOptions = sigPool.flatMap((s) =>
       characterSigs(s.character)
-        .map((text, i) => ({ text, id: sigQuestionId(s.character.slug, i) }))
+        .map((text, i) => ({ text: genderizeText(text, s.character.male), id: sigQuestionId(s.character.slug, i) }))
         .filter((x) => !asked.has(x.id))
         .map((x) => ({
           q: { id: x.id, text: x.text, stage: 'detail' },
@@ -239,7 +255,7 @@ function nextStep(allCharacters, state) {
     // نفدت الأسئلة العامة: اسأل المميز لأقرب المرشحين قبل الاستسلام
     const sigLeft = scored.slice(0, 5).flatMap((s) =>
       characterSigs(s.character)
-        .map((text, i) => ({ s, text, id: sigQuestionId(s.character.slug, i) }))
+        .map((text, i) => ({ s, text: genderizeText(text, s.character.male), id: sigQuestionId(s.character.slug, i) }))
         .filter((x) => !asked.has(x.id)));
     if (sigLeft.length && answers.length < maxQuestions) {
       const first = sigLeft[0];
@@ -313,3 +329,7 @@ function rejectAnnouncement(state, slug) {
 }
 
 module.exports = { nextStep, applyAnswer, rejectAnnouncement, effectiveMaxQuestions, scoreCharacters, infoGain, CONFIG, ANSWER_VALUE };
+
+function nextStep(allCharacters, state) {
+  return genderizeStep(nextStepInner(allCharacters, state), state.answers || []);
+}
