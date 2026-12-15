@@ -95,6 +95,9 @@ public final class AdsManager {
     public void attachBanner(ViewGroup container) {
         if (container == null) return;
         bannerContainer = container;
+        // محتوى مرئي من أول لحظة فوق شريط التنقل، لا شريط أبيض
+        // أثناء تحميل Adsterra أو عند غياب ملئها.
+        showHouseBanner();
         // بانر Adsterra يظهر فوراً أسفل الشاشة دون انتظار Start.io،
         // فمخزونها عند المستخدم صفر (204) ولا معنى لحجب البديل.
         showAdsterraBannerFallback();
@@ -254,11 +257,15 @@ public final class AdsManager {
                         Log.i(TAG, "Adsterra interstitial verified visible");
                         saveAdsterraDiag("Adsterra interstitial verified visible");
                     }
+                    private boolean houseShown;
+                    @Override public void onHouseShown() { houseShown = true; }
                     @Override public void onFailed(String reason) {
                         Log.e(TAG, "Adsterra interstitial failed: " + reason);
-                        saveAdsterraDiag("Adsterra interstitial failed: " + reason);
+                        saveAdsterraDiag("Adsterra interstitial failed: " + reason
+                                + (houseShown ? " (house interstitial shown)" : ""));
                         if (destroyed || activity.isFinishing()) return;
-                        if (interstitial != null && interstitialReady && interstitial.showAd()) {
+                        // محتوى بوصلة ظاهر في الحوار: لا بديل فوقه
+                        if (!houseShown && interstitial != null && interstitialReady && interstitial.showAd()) {
                             interstitial = null;
                             interstitialReady = false;
                             saveStartIoDiag("fallback interstitial shown after Adsterra failure");

@@ -86,3 +86,26 @@ test('ad pages send referrer, failure falls back instead of blank forever', () =
   assert.match(ads, /Adsterra interstitial failed/);
   assert.match(ads, /60_000/);
 });
+
+test('v3.2.2: banner above nav bar, house content first, interstitial never blank', () => {
+  const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
+  assert.match(main, /WindowInsetsCompat\.Type\.navigationBars\(\)/);
+  assert.match(main, /bannerBox\.setPadding|v\.setPadding\(0, 0, 0, nav\)/);
+  const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
+  assert.match(ads, /bannerContainer = container;[\s\S]*?showHouseBanner\(\);[\s\S]*?showAdsterraBannerFallback\(\)/);
+  const adsterra = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java');
+  assert.match(adsterra, /onHouseShown/);
+  assert.match(adsterra, /house interstitial|محتوى بوصلة مرئي من أول/);
+  assert.doesNotMatch(adsterra, /iframes >= 2\) verify/);
+  // Social Bar overlay removed from the 50dp banner page (broken-image strip)
+  assert.doesNotMatch(read('public/ad-banner.html'), /bauval\.org\/14\//);
+});
+
+test('v3.2.2: wrong button beside character, dont-know mood stable like no', () => {
+  const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
+  assert.match(main, /R\.id\.wrongButton\)\.setVisibility\(View\.VISIBLE\)/);
+  assert.match(main, /R\.id\.wrongButton\)\.setOnClickListener|findViewById\(R\.id\.wrongButton\)\.setOnClickListener/);
+  assert.match(main, /!"unsure"\.equals\(vm\.mood\)/);
+  assert.match(read('public/app.js'), /\['sorry', 'angry', 'unsure'\]/);
+  assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /غلط، كمّل/);
+});

@@ -21,7 +21,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 /**
  * Adsterra الأساسية. لا SDK لها، فتُعرض أكواد JavaScript الرسمية
@@ -35,8 +37,8 @@ import android.widget.LinearLayout;
  */
 final class AdsterraAds {
     private static final String TAG = "ManuDaAds";
-    private static final long VERIFY_AT_MS = 6_000;
-    private static final long FAIL_AT_MS = 12_000;
+    private static final long VERIFY_AT_MS = 3_500;
+    private static final long FAIL_AT_MS = 8_000;
 
     interface DiagListener {
         void onDiag(String message);
@@ -45,6 +47,8 @@ final class AdsterraAds {
     interface ResultListener {
         void onVerified();
         void onFailed(String reason);
+        /** محتوى بوصلة مرئي فعلاً بدل الفراغ؛ لا يُفتح بديل فوقه. */
+        default void onHouseShown() {}
     }
 
     private AdsterraAds() {}
@@ -62,7 +66,8 @@ final class AdsterraAds {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 50)));
         web.setVisibility(android.view.View.VISIBLE);
         container.setVisibility(android.view.View.VISIBLE);
-        container.removeAllViews();
+        // إعلان بوصلة يبقى طبقة تحتية مرئية؛ WebView فوقه، وعند
+        // الفراغ يُزال فيظهر المحتوى بدل شريط أبيض بصورة مكسورة.
         container.addView(web);
         if (diag != null) diag.onDiag("Adsterra banner loading 320x50");
         // صفحة حقيقية على نطاق الموقع المعتمد في Adsterra، لا صفحة
@@ -88,14 +93,18 @@ final class AdsterraAds {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         closeParams.gravity = Gravity.END;
         root.addView(close, closeParams);
-        // عند فشل الملء يُغلق الحوار الفارغ فوراً ويرجع AdsManager
-        // إلى بيني Start.io، بدل شاشة بيضاء بلا إعلان.
+        // لا يفتح الحوار أبيض فارغاً أبداً: محتوى بوصلة مرئي من أول
+        // لحظة خلف WebView، فإن امتلأ الإعلان غطّاه، وإن فرغ أُزيل
+        // WebView وبقي المحتوى مع زر الإغلاق.
+        final WebView[] webRef = new WebView[1];
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
-                if (dialog.isShowing()) dialog.dismiss();
+                if (webRef[0] != null && webRef[0].getParent() instanceof ViewGroup)
+                    ((ViewGroup) webRef[0].getParent()).removeView(webRef[0]);
+                if (result != null) result.onHouseShown();
                 if (result != null) result.onFailed(reason);
             }
         };
@@ -104,7 +113,27 @@ final class AdsterraAds {
         // Social Bar قد يمتلئ حتى لو ردّ بانر 300x250 بـ403،
         // وصفحة Smartlink هبوط بلا إطار فلا تُحاكم بمعيار الإطار.
         WebView web = createWebView(activity, diag, wrapped, dialog::dismiss, true, hasCode);
-        root.addView(web, new LinearLayout.LayoutParams(
+        webRef[0] = web;
+        FrameLayout stage = new FrameLayout(activity);
+        TextView house = new TextView(activity);
+        house.setText("أكاديمية بوصلة للذكاء الاصطناعي\n\nوجّه فكرتك نحو المستقبل\n\nboslaacademy.com");
+        house.setTextColor(Color.WHITE);
+        house.setBackgroundColor(Color.parseColor("#101D35"));
+        house.setGravity(Gravity.CENTER);
+        house.setTextSize(24);
+        house.setPadding(32, 32, 32, 32);
+        house.setOnClickListener(v -> {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://boslaacademy.com")));
+            } catch (Exception ignored) {}
+            dialog.dismiss();
+        });
+        stage.addView(house, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        stage.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(stage, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         dialog.setContentView(root);
         dialog.setOnDismissListener(d -> {
@@ -157,6 +186,8 @@ final class AdsterraAds {
             private void fail(String reason) {
                 if (settled) return;
                 settled = true;
+                if (!allowSocialBar && web.getParent() instanceof ViewGroup)
+                    ((ViewGroup) web.getParent()).removeView(web);
                 Log.e(TAG, "Adsterra failed: " + reason);
                 if (diag != null) diag.onDiag("Adsterra failed: " + reason);
                 if (result != null) result.onFailed(reason);
@@ -194,8 +225,9 @@ final class AdsterraAds {
                 double ratio = sampled == 0 ? 0 : (double) colored / sampled;
                 if (diag != null) diag.onDiag(
                         "Adsterra banner visible pixels=" + Math.round(ratio * 100) + "%");
-                if (ratio >= 0.04) { verify(); return; }
-                if (blankRetries < 2) {
+                double need = allowSocialBar ? 0.015 : 0.04;
+                if (ratio >= need) { verify(); return; }
+                if (blankRetries < (allowSocialBar ? 0 : 2)) {
                     blankRetries++;
                     if (diag != null) diag.onDiag("Adsterra banner blank, reloading");
                     view.reload();
@@ -218,12 +250,10 @@ final class AdsterraAds {
                             if (diag != null)
                                 diag.onDiag("Adsterra iframes=" + iframes
                                         + (httpError != null ? " httpError=" + httpError : ""));
-                            // إطاران = بانر + Social Bar، أو Social Bar وحده
-                            // ممتلئ رغم 403 البانر: هذا ظهور فعلي لا فشل.
-                            if (allowSocialBar && iframes >= 2) verify();
+                            // عدد الإطارات وحده كاذب (يُبنى فارغاً أبيض):
+                            // الحكم الوحيد بكسلات مرئية، للبانر والبيني.
+                            if (iframes > 0) verifyPixels(view);
                             else if (httpError != null) fail(httpError);
-                            else if (iframes > 0 && !allowSocialBar) verifyPixels(view);
-                            else if (iframes > 0) verify();
                         }), VERIFY_AT_MS);
                 view.postDelayed(() -> {
                     if (settled) return;
@@ -232,11 +262,8 @@ final class AdsterraAds {
                             value -> {
                                 int iframes = 0;
                                 try { iframes = Integer.parseInt(value); } catch (Exception ignored) {}
-                                if (allowSocialBar && iframes >= 2) verify();
-                                else if (iframes > 0 && httpError == null && !allowSocialBar)
-                                    verifyPixels(view);
-                                else if (iframes > 0 && httpError == null) verify();
-                                else fail(httpError != null ? httpError : "no ad iframe in 12s");
+                                if (iframes > 0) verifyPixels(view);
+                                else fail(httpError != null ? httpError : "no ad iframe in 8s");
                             });
                 }, FAIL_AT_MS);
             }
@@ -254,7 +281,7 @@ final class AdsterraAds {
                     httpError = msg;
                     // خطأ الإطار /24/ حاسم فوراً؛ خطأ القرار /19/ قد
                     // يتبعه إطار يُحمَّل، فيُحسم عند التحقق بعد ثوانٍ.
-                    if (!allowSocialBar && uri.getPath() != null
+                    if (uri.getPath() != null
                             && uri.getPath().startsWith("/24/"))
                         fail(msg);
                 }

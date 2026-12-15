@@ -89,7 +89,7 @@ function render(step) {
     const qLen = step.text.length;
     qEl.className = 'question ' + (qLen <= 30 ? 'q-short' : qLen <= 48 ? 'q-mid' : qLen <= 64 ? 'q-long' : 'q-xlong');
     // التعبير ثابت طوال السؤال ولا يتغير إلا بعد إجابة اللاعب وانتقال الحالة (زي أكيناتور) — لا مؤقّتات
-    if (!['sorry', 'angry'].includes(document.body.dataset.mood)) setMood('thinking');
+    if (!['sorry', 'angry', 'unsure'].includes(document.body.dataset.mood)) setMood('thinking');
     show('question');
   } else if (step.type === 'announce') {
     $('announce-text').textContent = step.message;
@@ -156,7 +156,7 @@ document.querySelectorAll('[data-answer]').forEach((btn) => {
     document.querySelectorAll('[data-answer]').forEach((b) => b.classList.toggle('picked', b === btn));
     guard(async () => {
     // التعبير حسب الإجابة ويبقى ثابتاً طوال السؤال التالي حتى الإجابة التالية — دون مؤقّت إخفاء
-    // «لا/غالباً لا» غضب وتفكير، «نعم/غالباً نعم» تفكير، «ما عارف» حيرة لحظية ثم تفكير عند render
+    // «لا/غالباً لا» غضب وتفكير، «نعم/غالباً نعم» تفكير، «ما عارف» حيرة ثابتة طوال السؤال التالي مثل غضب «لا»، تتغير بعد الإجابة التالية فقط
     if (btn.dataset.answer === 'dont_know') setMood('unsure');
     else if (btn.dataset.answer === 'no' || btn.dataset.answer === 'probably_no') setMood('angry');
     else setMood('thinking');

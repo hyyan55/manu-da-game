@@ -19,6 +19,8 @@ import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -103,6 +105,19 @@ public final class MainActivity extends AppCompatActivity {
         // لا من Application (صندوق الموافقة يحتاج نشاطاً).
         AdsManager.initSdk(this);
         setContentView(R.layout.activity_main);
+        // targetSdk 35 يفرض edge-to-edge: بلا حشوة شريط التنقل ينزلق
+        // البانر تحته فلا يظهر منه إلا شريط أبيض كما في لقطات المستخدم.
+        // الحاوية ترتفع بمقدار الشريط فيجلس البانر فوقه مباشرة مرئياً.
+        View bannerBox = findViewById(R.id.bannerContainer);
+        float density0 = getResources().getDisplayMetrics().density;
+        ViewCompat.setOnApplyWindowInsetsListener(bannerBox, (v, insets) -> {
+            int nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(0, 0, 0, nav);
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            lp.height = Math.round(50 * density0) + nav;
+            v.setLayoutParams(lp);
+            return insets;
+        });
         vm = new ViewModelProvider(this).get(GameViewModel.class);
         api = new ApiClient(this);
         if (vm.repository == null) vm.repository = new GameRepository(api);
@@ -346,7 +361,9 @@ public final class MainActivity extends AppCompatActivity {
             questionText.setText(text);
             int len = text.length();
             questionText.setTextSize(len <= 30 ? 21 : len <= 48 ? 19 : len <= 64 ? 17.5f : 16); // كامل بلا قص: الصندوق بعرض الشاشة
-            if (!"sorry".equals(vm.mood) && !"angry".equals(vm.mood)) setMood("thinking");
+            // «ما عارف» مثل «لا»: حيرة ثابتة طوال السؤال التالي، لا تُمسح عند العرض
+            if (!"sorry".equals(vm.mood) && !"angry".equals(vm.mood)
+                    && !"unsure".equals(vm.mood)) setMood("thinking");
             show("question");
         } else if ("announce".equals(type)) {
             JSONObject character = step.optJSONObject("character");
@@ -355,7 +372,10 @@ public final class MainActivity extends AppCompatActivity {
             String photo = character == null || character.isNull("photoUrl")
                     ? null : character.optString("photoUrl", null);
             images.load(announcePhoto, photo);
+            // «صح!» و«غلط، كمّل» بجانب الشخصية دائماً قبل التأكيد
             announceActions.setVisibility(View.VISIBLE);
+            findViewById(R.id.correctButton).setVisibility(View.VISIBLE);
+            findViewById(R.id.wrongButton).setVisibility(View.VISIBLE);
             againButton.setVisibility(View.GONE);
             vm.confirmed = false;
             setMood("happy");
