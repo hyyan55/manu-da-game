@@ -64,7 +64,17 @@ def main():
         fn = hashlib.sha1(clean.encode()).hexdigest()[:16] + ".jpg"
         path = os.path.join(photos_dir, fn)
         try:
-            data = fetch(url)
+            try:
+                data = fetch(url)
+            except Exception:
+                # بديل مصغّر من ويكيميديا: الأصل الكبير يسقط أحياناً
+                # في CI (البرهان) والمصغّرة تنجح
+                import re as _re
+                m = _re.match(r"https://upload\.wikimedia\.org/(wikipedia/[^/]+)/([0-9a-f])/([0-9a-f]{2})/(.+)", clean)
+                if not m: raise
+                thumb = (f"https://thumb.wikimedia.org/{m.group(1)}/thumb/"
+                         f"{m.group(2)}/{m.group(3)}/{m.group(4)}/500px-{m.group(4)}")
+                data = fetch(thumb)
             img = Image.open(io.BytesIO(data)).convert("RGB")
             img.thumbnail((640, 640), Image.LANCZOS)
             img.save(path, "JPEG", quality=85, optimize=True)
