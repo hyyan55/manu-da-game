@@ -376,7 +376,8 @@ public final class MainActivity extends AppCompatActivity {
             announceField.setText(character == null ? "" : character.optString("field"));
             String photo = character == null || character.isNull("photoUrl")
                     ? null : character.optString("photoUrl", null);
-            images.load(announcePhoto, photo);
+            images.load(announcePhoto, photo,
+                    character == null ? null : character.optString("name", null));
             // «صح!» و«غلط، كمّل» بجانب الشخصية دائماً قبل التأكيد
             announceActions.setVisibility(View.VISIBLE);
             findViewById(R.id.correctButton).setVisibility(View.VISIBLE);

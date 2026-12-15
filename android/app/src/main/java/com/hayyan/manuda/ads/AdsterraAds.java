@@ -346,7 +346,8 @@ final class AdsterraAds {
                                 diag.onDiag("Adsterra iframes=" + iframes
                                         + (httpError != null
                                                 ? " httpError=" + httpError : ""));
-                            if (iframes > 0 && verifyPixels(view)) return;
+                            // الهدية قد تظهر بلا iframe: الحكم بالبكسلات وحدها
+                            if (verifyPixels(view)) return;
                             if (!last) return;
                             if (httpError != null) fail(httpError);
                             else if (iframes == 0)

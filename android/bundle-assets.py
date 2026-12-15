@@ -74,9 +74,12 @@ def main():
 
     mapping = {}
     with concurrent.futures.ThreadPoolExecutor(12) as ex:
-        for clean, fn in ex.map(grab, photos.items()):
+        for (name, _url), (clean, fn) in zip(photos.items(), ex.map(grab, photos.items())):
             if fn:
                 mapping[clean] = fn
+                # بديل بالاسم: إن تغيّر رابط الصورة في قاعدة البيانات
+                # أو فرغ، تظهر الصورة الحقيقية المضمّنة لا الافتراضية
+                mapping["name:" + name] = fn
     json.dump(mapping, open(os.path.join(ASSETS, "photos-map.json"), "w"))
     total = sum(os.path.getsize(os.path.join(d, f))
                 for d, _, fs in os.walk(ASSETS) for f in fs)
