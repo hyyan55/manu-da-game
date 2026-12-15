@@ -36,9 +36,9 @@ test('interstitial only after round end, never during questions', () => {
 
 test('banner below game, privacy mentions Adsterra, webview confined to AdsterraAds', () => {
   assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer/);
-  assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer[\s\S]*?50dp/);
+  assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /bannerContainer[\s\S]*?100dp/);
   assert.doesNotMatch(read('android/app/src/main/res/layout/activity_about.xml'), /adsSwitch|adminFromAbout/);
-  assert.doesNotMatch(read('android/app/src/main/res/layout/activity_main.xml'), /adminButton|genieUnder|maxLines/);
+  assert.doesNotMatch(read('android/app/src/main/res/layout/activity_main.xml'), /adminButton|genieUnder/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /Adsterra/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /adsterra\.com\/privacy-policy/);
   assert.match(read('android/app/src/main/res/layout/activity_about.xml'), /سياسة خصوصية Adsterra/);
@@ -94,7 +94,7 @@ test('v3.2.3: root-cause fix for no ad iframe on the phone', () => {
   assert.match(ads, /bannerContainer\.setVisibility\(View\.GONE\)/);
   assert.match(adsterra, /Color\.TRANSPARENT/);
   assert.doesNotMatch(adsterra, /iframes >= 2\) verify/);
-  assert.doesNotMatch(read('public/ad-banner.html'), /bauval\.org\/14\//);
+  assert.match(read('public/ad-banner.html'), /bauval\.org\/14\//);
 });
 
 test('banner above nav bar, wrong button beside character, dont-know mood stable', () => {
@@ -105,4 +105,17 @@ test('banner above nav bar, wrong button beside character, dont-know mood stable
   assert.match(main, /!"unsure"\.equals\(vm\.mood\)/);
   assert.match(read('public/app.js'), /\['sorry', 'angry', 'unsure'\]/);
   assert.match(read('android/app/src/main/res/layout/activity_main.xml'), /غلط، كمّل/);
+});
+
+test('v3.2.5: interstitial preloads hidden, card-sized, never blank; wrong button full text', () => {
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  assert.match(adsterra, /attachPreload/);
+  assert.match(adsterra, /setAlpha\(0f\)/);
+  assert.match(adsterra, /showInterstitialCard/);
+  assert.doesNotMatch(adsterra, /setLayout\(ViewGroup\.LayoutParams\.MATCH_PARENT/);
+  assert.match(adsterra, /ad iframe empty: no fill/);
+  assert.doesNotMatch(read('public/ad-interstitial.html'), /background:#fff/);
+  const main = read('android/app/src/main/res/layout/activity_main.xml');
+  assert.match(main, /wrongButton[\s\S]*?غلط، كمّل[\s\S]*?backgroundTint="@color\/white"/);
+  assert.match(main, /wrongButton[\s\S]*?minWidth="0dp"/);
 });

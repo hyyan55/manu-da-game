@@ -64,67 +64,83 @@ final class AdsterraAds {
             if (diag != null) diag.onDiag("Adsterra banner not configured");
             return false;
         }
-        WebView web = createWebView(activity, diag, result, null, false);
-        web.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 50)));
-        web.setVisibility(View.VISIBLE);
-        container.removeAllViews();
-        container.setVisibility(View.VISIBLE);
-        container.addView(web);
-        if (diag != null) diag.onDiag("Adsterra banner loading 320x50");
-        // صفحة حقيقية على نطاق الموقع المعتمد في Adsterra، لا صفحة
-        // داخلية: الشبكة تتحقق من نطاق الصفحة عبر Referer.
+        // تحميل مسبق خفي (alpha=0) خارج الحاوية: لا شريط فارغ
+        // أسفل الشاشة أثناء التحميل، ولا يُكشف إلا إعلان تحققت
+        // بكسلاته المرئية فعلاً. وحدة 320x50 وحدها لا تمتلئ
+        // لمنطقة المستخدم (403/فارغ)، وSocial Bar هي الممتلئة
+        // فعلياً، فالشريط 100dp ليظهر ودجتها كاملاً لا مقصوصاً.
+        container.setVisibility(View.GONE);
+        ResultListener wrapped = new ResultListener() {
+            @Override public void onVerified() {
+                detachPreload(preloaded[0]);
+                container.removeAllViews();
+                container.addView(preloaded[0], new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 100)));
+                preloaded[0].setAlpha(1f);
+                preloaded[0].setClickable(true);
+                container.setVisibility(View.VISIBLE);
+                if (result != null) result.onVerified();
+            }
+            @Override public void onFailed(String reason) {
+                container.setVisibility(View.GONE);
+                if (result != null) result.onFailed(reason);
+            }
+        };
+        WebView web = createWebView(activity, diag, wrapped, null, false);
+        preloaded[0] = web;
+        attachPreload(activity, web,
+                activity.getResources().getDisplayMetrics().widthPixels, dp(activity, 100));
+        if (diag != null) diag.onDiag("Adsterra banner loading 320x50+social");
         web.loadUrl(AdsConfig.ADSTERRA_BANNER_URL);
         return true;
+    }
+
+    private static final WebView[] preloaded = new WebView[1];
+
+    /** إرفاق خفي في نافذة النشاط حتى يرسم ويُفحص دون أن يراه اللاعب. */
+    private static void attachPreload(Activity activity, WebView web, int w, int h) {
+        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        web.setAlpha(0f);
+        web.setClickable(false);
+        web.setFocusable(false);
+        decor.addView(web, lp);
+    }
+
+    private static void detachPreload(WebView web) {
+        if (web.getParent() instanceof ViewGroup)
+            ((ViewGroup) web.getParent()).removeView(web);
     }
 
     static boolean showInterstitial(Activity activity, DiagListener diag,
                                     ResultListener result) {
         if (!AdsConfig.adsterraInterstitialConfigured()
                 || activity.isFinishing() || activity.isDestroyed()) return false;
-        Dialog dialog = new Dialog(activity);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        // الحوار شفاف حتى يثبت محتوى مرئي: لا يغطي اللعبة بأبيض
-        // فارغ أبداً، وإن فرغ الإعلان أُغلق بصمت.
-        if (dialog.getWindow() != null)
-            dialog.getWindow().setBackgroundDrawable(
-                    new ColorDrawable(Color.TRANSPARENT));
-        LinearLayout root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.TRANSPARENT);
-        Button close = new Button(activity);
-        close.setText("إغلاق الإعلان ✕");
-        close.setOnClickListener(v -> dialog.dismiss());
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        closeParams.gravity = Gravity.END;
-        root.addView(close, closeParams);
+        // لا حوار قبل إثبات المحتوى: كان الحوار بملء الشاشة
+        // وصفحة بيضاء ففتح شاشة بيضاء كاملة ثم أيقونة هدية.
+        // الآن تحميل مسبق خفي 300x250، وإن تحققت البكسلات فقط
+        // يفتح حوار بطاقة بحجم الإعلان مع إغلاق واضح، وإن فرغ
+        // لا يفتح شيء أبداً.
+        final WebView[] holder = new WebView[1];
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
-                root.setBackgroundColor(Color.WHITE);
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    detachPreload(holder[0]);
+                    return;
+                }
+                showInterstitialCard(activity, holder[0]);
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
-                if (dialog.isShowing()) dialog.dismiss();
+                detachPreload(holder[0]);
+                holder[0].destroy();
                 if (result != null) result.onFailed(reason);
             }
         };
-        WebView web = createWebView(activity, diag, wrapped, dialog::dismiss, true);
-        FrameLayout stage = new FrameLayout(activity);
-        stage.addView(web, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(stage, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        dialog.setContentView(root);
-        dialog.setOnDismissListener(d -> {
-            web.stopLoading();
-            web.destroy();
-        });
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-        }
-        dialog.show();
+        WebView web = createWebView(activity, diag, wrapped, null, true);
+        holder[0] = web;
+        attachPreload(activity, web, dp(activity, 300), dp(activity, 250));
         String code = AdsConfig.ADSTERRA_INTERSTITIAL_CODE;
         if (code != null && !code.trim().isEmpty()) {
             web.loadUrl(AdsConfig.ADSTERRA_INTERSTITIAL_URL);
@@ -132,6 +148,47 @@ final class AdsterraAds {
             web.loadUrl(AdsConfig.ADSTERRA_SMARTLINK_URL.trim());
         }
         return true;
+    }
+
+    private static void showInterstitialCard(Activity activity, WebView web) {
+        detachPreload(web);
+        web.setAlpha(1f);
+        web.setClickable(true);
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setDimAmount(0.55f);
+        }
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable card =
+                new android.graphics.drawable.GradientDrawable();
+        card.setColor(Color.WHITE);
+        card.setCornerRadius(dp(activity, 20));
+        root.setBackground(card);
+        int pad = dp(activity, 12);
+        root.setPadding(pad, pad, pad, pad);
+        Button close = new Button(activity);
+        close.setText("إغلاق الإعلان ✕");
+        close.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        closeParams.gravity = Gravity.END;
+        root.addView(close, closeParams);
+        root.addView(web, new LinearLayout.LayoutParams(
+                dp(activity, 300), dp(activity, 250)));
+        dialog.setContentView(root);
+        dialog.setOnDismissListener(d -> {
+            web.stopLoading();
+            web.destroy();
+        });
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
     }
 
     /**
@@ -262,14 +319,7 @@ final class AdsterraAds {
                             if (httpError != null) fail(httpError);
                             else if (iframes == 0)
                                 fail("no ad iframe in 12s: Adsterra returned no fill for this request/region");
-                            else {
-                                // إطار موجود والبكسلات غير حاسمة: لا
-                                // نحذف إعلاناً قد يكون ظاهراً، ونبقيه.
-                                settled = true;
-                                if (diag != null) diag.onDiag(
-                                        "Adsterra iframe present, kept visible (pixel check inconclusive)");
-                                if (result != null) result.onVerified();
-                            }
+                            else fail("ad iframe empty: no fill for this request/region");
                         });
             }
 

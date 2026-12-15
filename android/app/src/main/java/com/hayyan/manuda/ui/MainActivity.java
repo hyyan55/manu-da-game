@@ -119,7 +119,7 @@ public final class MainActivity extends AppCompatActivity {
             int nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
             v.setPadding(0, 0, 0, nav);
             ViewGroup.LayoutParams lp = v.getLayoutParams();
-            lp.height = Math.round(50 * density0) + nav;
+            lp.height = Math.round(100 * density0) + nav;
             v.setLayoutParams(lp);
             return insets;
         });

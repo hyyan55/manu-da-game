@@ -53,7 +53,8 @@ test('فقاعة بذيل وصندوق سؤال بشريط رقم وذيل وس�
   assert.ok(main.includes('@drawable/bg_tail'), 'ذيل الفقاعة/السؤال مفقود');
   assert.ok(main.includes('@drawable/bg_qnum'), 'شريط رقم السؤال بزوايا مفقود');
   assert.ok(main.includes('@drawable/bg_qbox'));
-  assert.ok(!main.includes('ellipsize') && !main.includes('maxLines'), 'قص نص السؤال');
+  assert.ok(!main.includes('ellipsize'), 'قص نص السؤال');
+  assert.ok(!main.slice(main.indexOf('@+id/questionText'), main.indexOf('@+id/questionText') + 500).includes('maxLines'), 'قص نص السؤال');
   assert.match(main, /progressTint="@color\/red"/, 'شريط التقدم أحمر كما في الموقع');
 });
 
@@ -62,7 +63,8 @@ test('إجابات خفيفة بفواصل وزر غلط أبيض لا أحمر'
   assert.ok((main.match(/android:background="@color\/paper2"\/>/g) || []).length >= 4,
     'فواصل بين الإجابات');
   const wrong = main.slice(main.indexOf('@+id/wrongButton'));
-  assert.ok(wrong.slice(0, 600).includes('@drawable/bg_wrong'));
+  assert.ok(wrong.slice(0, 700).includes('backgroundTint="@color/white"'), 'زر غلط أبيض كما الموقع');
+  assert.ok(wrong.slice(0, 700).includes('غلط، كمّل') && wrong.slice(0, 700).includes('minWidth="0dp"'), 'نص غلط كمّل كامل بلا قص');
   assert.ok(!wrong.slice(0, 600).includes('backgroundTint="@color/red"'),
     'زر غلط أحمر والموقع أبيض بحد فاتح');
   assert.ok(read('android/app/src/main/res/drawable/bg_wrong.xml').includes('@color/white'));
@@ -75,11 +77,11 @@ test('صورة الإعلان بإطار أخضر وحلقة بيضاء وزوا
   assert.ok(read('android/app/src/main/res/values/styles.xml').includes('22dp'));
 });
 
-test('لا لوحة تحكم ولا زر إيقاف إعلانات، والبانر 50dp هو الفرق', () => {
+test('لا لوحة تحكم ولا زر إيقاف إعلانات، والبانر 100dp هو الفرق', () => {
   const layouts = main + about;
   assert.ok(!/admin/i.test(layouts), 'عنصر إدارة في التطبيق');
   assert.ok(!layouts.includes('إيقاف الإعلانات') && !layouts.includes('تعطيل الإعلانات'));
-  assert.match(main, /bannerContainer[\s\S]*?50dp/);
+  assert.match(main, /bannerContainer[\s\S]*?100dp/);
 });
 
 test('تعابير مستقرة والغضب عند لا وغالباً لا', () => {

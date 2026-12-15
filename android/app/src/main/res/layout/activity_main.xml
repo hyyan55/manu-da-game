@@ -224,20 +224,24 @@
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/correctButton" android:layout_width="0dp"
                                 android:layout_height="56dp" android:layout_marginEnd="5dp"
-                                android:layout_weight="1" android:text="صح!"
+                                android:layout_weight="1" android:maxLines="1" android:minWidth="0dp"
+                                android:paddingStart="4dp" android:paddingEnd="4dp" android:text="صح!"
                                 android:textFontWeight="900" android:textSize="19sp"
                                 android:textStyle="bold" app:backgroundTint="@color/green"
                                 app:cornerRadius="17dp" android:insetBottom="0dp"
                                 android:insetTop="0dp"/>
-                            <Button android:id="@+id/wrongButton" style="@style/BodyText"
-                                android:layout_width="0dp" android:layout_height="56dp"
-                                android:layout_marginStart="5dp" android:layout_weight="1"
-                                android:background="@drawable/bg_wrong" android:minHeight="0dp"
-                                android:paddingStart="6dp" android:paddingEnd="6dp"
-                                android:stateListAnimator="@null" android:text="غلط، كمّل"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/wrongButton" android:layout_width="0dp"
+                                android:layout_height="56dp" android:layout_marginStart="5dp"
+                                android:layout_weight="1" android:maxLines="1"
+                                android:minWidth="0dp" android:paddingStart="4dp"
+                                android:paddingEnd="4dp" android:text="غلط، كمّل"
                                 android:textColor="@color/red_dark"
-                                android:textFontWeight="900" android:textSize="19sp"
-                                android:textStyle="bold"/>
+                                android:textFontWeight="900" android:textSize="17sp"
+                                android:textStyle="bold" app:backgroundTint="@color/white"
+                                app:cornerRadius="17dp" app:insetBottom="0dp"
+                                app:insetTop="0dp" app:strokeColor="@color/line"
+                                app:strokeWidth="2dp"/>
                         </LinearLayout>
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/againButton" android:layout_width="match_parent"
@@ -382,8 +386,8 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- بانر الإعلان أسفل الشاشة بارتفاع ثابت 50dp: الفرق الوحيد عن الموقع -->
+    <!-- بانر الإعلان أسفل الشاشة بارتفاع ثابت 100dp: الفرق الوحيد عن الموقع -->
     <FrameLayout android:id="@+id/bannerContainer" android:layout_width="match_parent"
-        android:layout_height="50dp" android:layout_gravity="center_horizontal"
+        android:layout_height="100dp" android:layout_gravity="center_horizontal"
         android:background="@android:color/transparent"/>
 </LinearLayout>
