@@ -83,11 +83,10 @@ test('v3.2.3: root-cause fix for no ad iframe on the phone', () => {
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
   assert.match(adsterra, /replace\("; wv", ""\)/);
   assert.match(adsterra, /setUserAgentString\(ua\)/);
-  assert.match(adsterra, /FAIL_AT_MS = 18_000/);
+  assert.match(adsterra, /FAIL_AT_MS = 30_000/);
   assert.match(adsterra, /pageLoadedOnce/);
   assert.match(adsterra, /LAYER_TYPE_SOFTWARE/);
   assert.match(adsterra, /no fill for this request\/region/);
-  assert.match(adsterra, /reloading once/);
   assert.match(adsterra, /onCreateWindow/);
   assert.match(adsterra, /setSupportMultipleWindows\(true\)/);
   const ads = read(`${adsDir}/AdsManager.java`);
@@ -113,7 +112,7 @@ test('v3.2.5: interstitial preloads hidden, card-sized, never blank; wrong butto
   assert.match(adsterra, /setAlpha\(0f\)/);
   assert.match(adsterra, /showInterstitialCard/);
   assert.doesNotMatch(adsterra, /setLayout\(ViewGroup\.LayoutParams\.MATCH_PARENT/);
-  assert.match(adsterra, /ad iframe empty: no fill/);
+  assert.match(adsterra, /ad not visible in 30s: no fill/);
   assert.doesNotMatch(read('public/ad-interstitial.html'), /background:#fff/);
   const main = read('android/app/src/main/res/layout/activity_main.xml');
   assert.match(main, /wrongButton[\s\S]*?غلط، كمّل[\s\S]*?backgroundTint="@color\/white"/);
@@ -187,4 +186,13 @@ test('v3.2.10: no auto entry ever, countdown + X, banner visible while loading',
   // البانر ظاهر في حاويته أثناء التحميل لا تحميل خفي alpha=0
   assert.match(adsterra, /container\.addView\(web/);
   assert.doesNotMatch(adsterra, /preloaded/);
+});
+
+test('v3.2.11: verification settles without JS callback, no reload', () => {
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  assert.match(adsterra, /FAIL_AT_MS = 30_000/);
+  assert.match(adsterra, /failAtDeadline/);
+  assert.match(adsterra, /postDelayed\(this::failAtDeadline, FAIL_AT_MS\)/);
+  assert.doesNotMatch(adsterra, /view\.reload\(\)/);
+  assert.match(adsterra, /Adsterra verifying: iframes=/);
 });

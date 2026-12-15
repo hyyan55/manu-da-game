@@ -45,9 +45,9 @@ import android.widget.TextView;
  */
 final class AdsterraAds {
     private static final String TAG = "ManuDaAds";
-    private static final long[] CHECK_AT_MS = {3_000, 6_000, 10_000};
-    private static final long RELOAD_AT_MS = 6_000;
-    private static final long FAIL_AT_MS = 18_000;
+    private static final long[] CHECK_AT_MS =
+            {3_000, 6_000, 10_000, 15_000, 21_000, 27_000};
+    private static final long FAIL_AT_MS = 30_000;
     private static final int INTERSTITIAL_COUNTDOWN_S = 8;
     // حالة البيني الحالي: اللمسة لا تُحسب نقرة إعلان إلا والحوار
     // ظاهر فعلاً. قبل ذلك كان التحميل الخفي يغطي أسفل الشاشة
@@ -335,8 +335,9 @@ final class AdsterraAds {
         web.setWebViewClient(new WebViewClient() {
             private boolean settled;
             private String httpError;
-            private boolean reloaded;
             private boolean pageLoadedOnce;
+            private int lastIframes = -1;
+            private int lastPixelsPct = -1;
 
             private void fail(String reason) {
                 if (settled) return;
@@ -376,33 +377,40 @@ final class AdsterraAds {
                 }
                 bmp.recycle();
                 double ratio = sampled == 0 ? 0 : (double) colored / sampled;
-                if (diag != null) diag.onDiag(
-                        "Adsterra visible pixels=" + Math.round(ratio * 100) + "%");
+                lastPixelsPct = (int) Math.round(ratio * 100);
                 double need = interstitial ? 0.015 : 0.02;
                 if (ratio >= need) { verify(); return true; }
                 return false;
             }
 
-            private void check(WebView view, boolean last) {
+            // فحص البكسلات متزامن ولا يعتمد على رد JavaScript:
+            // قبلاً كان كل فحص ومهلة الفشل نفسها داخل رد
+            // evaluateJavascript، فإن لم يرجع الرد (صفحة مشغولة
+            // أو النشاط خلف شاشة حول) بقيت الحالة «verifying ad»
+            // معلّقة للأبد، لا نجاح ولا فشل ولا إعادة محاولة.
+            private void check(WebView view) {
                 if (settled) return;
+                if (verifyPixels(view)) return;
                 view.evaluateJavascript(
                         "document.querySelectorAll('iframe').length",
                         value -> {
-                            if (settled) return;
-                            int iframes = 0;
-                            try { iframes = Integer.parseInt(value); }
+                            try { lastIframes = Integer.parseInt(value); }
                             catch (Exception ignored) {}
-                            if (diag != null)
-                                diag.onDiag("Adsterra iframes=" + iframes
-                                        + (httpError != null
-                                                ? " httpError=" + httpError : ""));
-                            if (verifyPixels(view)) return;
-                            if (!last) return;
-                            if (httpError != null) fail(httpError);
-                            else if (iframes == 0)
-                                fail("no ad iframe in 18s: Adsterra returned no fill for this request/region");
-                            else fail("ad iframe empty: no fill for this request/region");
                         });
+                if (diag != null) diag.onDiag("Adsterra verifying: iframes="
+                        + lastIframes + " pixels=" + lastPixelsPct + "%"
+                        + (httpError != null ? " httpError=" + httpError : ""));
+            }
+
+            private void failAtDeadline() {
+                if (settled) return;
+                if (verifyPixels(web)) return;
+                String detail = " [iframes=" + lastIframes
+                        + " pixels=" + lastPixelsPct + "%]";
+                if (httpError != null) fail(httpError + detail);
+                else if (lastIframes == 0)
+                    fail("no ad iframe in 30s: no fill for this request/region" + detail);
+                else fail("ad not visible in 30s: no fill for this request/region" + detail);
             }
 
             @Override public void onPageFinished(WebView view, String url) {
@@ -410,28 +418,12 @@ final class AdsterraAds {
                 if (pageLoadedOnce) return;
                 pageLoadedOnce = true;
                 if (diag != null) diag.onDiag("Adsterra page loaded, verifying ad");
-                // مهلة واحدة من أول تحميل: جدولة الفحوص عند كل
-                // onPageFinished كانت تصفّر مهلة الفشل بعد إعادة
-                // التحميل فيبقى «verifying ad» معلّقاً بلا نتيجة.
+                // لا إعادة تحميل: كانت تصفّر تقدّم ملء الشبكة
+                // وتعيد بدء سكربت Social Bar من الصفر.
                 for (long at : CHECK_AT_MS)
-                    view.postDelayed(() -> check(view, false), at);
-                view.postDelayed(() -> {
-                    if (settled || reloaded) return;
-                    view.evaluateJavascript(
-                            "document.querySelectorAll('iframe').length",
-                            value -> {
-                                int iframes = 0;
-                                try { iframes = Integer.parseInt(value); }
-                                catch (Exception ignored) {}
-                                if (!settled && iframes == 0) {
-                                    reloaded = true;
-                                    if (diag != null)
-                                        diag.onDiag("Adsterra no iframe yet, reloading once");
-                                    view.reload();
-                                }
-                            });
-                }, RELOAD_AT_MS);
-                view.postDelayed(() -> check(view, true), FAIL_AT_MS);
+                    view.postDelayed(() -> check(view), at);
+                // مهلة فشل مستقلة تماماً عن أي رد JavaScript.
+                view.postDelayed(this::failAtDeadline, FAIL_AT_MS);
             }
 
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request,
