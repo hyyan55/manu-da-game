@@ -196,3 +196,13 @@ test('v3.2.11: verification settles without JS callback, no reload', () => {
   assert.doesNotMatch(adsterra, /view\.reload\(\)/);
   assert.match(adsterra, /Adsterra verifying: iframes=/);
 });
+
+test('v3.2.12: social widget repositioned in strip, DOM media verifies', () => {
+  const banner = read('public/ad-banner.html');
+  assert.match(banner, /MutationObserver/);
+  assert.match(banner, /position','fixed','important'/);
+  assert.match(banner, /max-height','100vh','important'/);
+  const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java');
+  assert.match(ads, /naturalWidth>40/);
+  assert.match(ads, /INTERSTITIAL_COUNTDOWN_S = 8/);
+});

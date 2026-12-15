@@ -391,11 +391,24 @@ final class AdsterraAds {
             private void check(WebView view) {
                 if (settled) return;
                 if (verifyPixels(view)) return;
+                // ودجت Social Bar ثابت أسفل الصفحة وقد لا يُرسم في
+                // Bitmap فحص البكسلات رغم ظهوره؛ نتحقق أيضاً من DOM:
+                // صورة إعلانية محمّلة فعلاً داخل منطقة العرض.
                 view.evaluateJavascript(
-                        "document.querySelectorAll('iframe').length",
+                        "(function(){var n=document.querySelectorAll('iframe').length,m=0;"
+                        + "document.querySelectorAll('img').forEach(function(i){"
+                        + "var r=i.getBoundingClientRect();"
+                        + "if(i.complete&&i.naturalWidth>40&&r.width>40&&r.height>15"
+                        + "&&r.bottom>0&&r.top<innerHeight)m++;});"
+                        + "return n+'|'+m;})()",
                         value -> {
-                            try { lastIframes = Integer.parseInt(value); }
-                            catch (Exception ignored) {}
+                            try {
+                                String v = value.replace("\"", "");
+                                String[] parts = v.split("\\|");
+                                lastIframes = Integer.parseInt(parts[0]);
+                                if (parts.length > 1
+                                        && Integer.parseInt(parts[1]) > 0) verify();
+                            } catch (Exception ignored) {}
                         });
                 if (diag != null) diag.onDiag("Adsterra verifying: iframes="
                         + lastIframes + " pixels=" + lastPixelsPct + "%"

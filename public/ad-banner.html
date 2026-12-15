@@ -25,5 +25,29 @@
 </script>
 <script data-cfasync="false" src="https://bauval.org/22/7c5831aeb772d760943692f3c37b93ad"></script>
 <script data-cfasync="false" src="https://bauval.org/14/06a431be6580740ef4e1838a75c60cb0"></script>
+
+<script>
+// Social Bar ودجت ثابت (position:fixed) مصمم لصفحة كاملة؛ داخل
+// شريط بانر قصير قد يقع أسفل منطقة العرض أو يُقصّ بـoverflow.
+// نعيد تموضع أي عنصر ثابت داخل الشريط نفسه مرئياً كاملاً.
+(function(){
+  function fix(){
+    document.querySelectorAll('body *').forEach(function(el){
+      var s=getComputedStyle(el);
+      if(s.position==='fixed'){
+        el.style.setProperty('position','fixed','important');
+        el.style.setProperty('bottom','0','important');
+        el.style.setProperty('top','auto','important');
+        el.style.setProperty('max-height','100vh','important');
+        el.style.setProperty('z-index','2147483647','important');
+        el.style.setProperty('visibility','visible','important');
+        el.style.setProperty('opacity','1','important');
+      }
+    });
+  }
+  new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});
+  setInterval(fix,1000); fix();
+})();
+</script>
 </body>
 </html>
