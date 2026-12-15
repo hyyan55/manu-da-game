@@ -45,6 +45,7 @@ public final class AdsManager {
     private boolean bannerLoaded;
     private boolean adsterraBannerShown;
     private boolean bannerRequestInFlight;
+    private boolean adsterraRetryScheduled;
     private StartAppAd interstitial;
     private boolean interstitialReady;
     private long lastInterstitialShownAt;
@@ -158,10 +159,35 @@ public final class AdsManager {
 
     private void showAdsterraBannerFallback() {
         if (destroyed || bannerLoaded || adsterraBannerShown || bannerContainer == null) return;
-        if (AdsterraAds.showBanner(activity, bannerContainer, this::saveAdsterraDiag)) {
+        // لا يُعدّ البانر ظاهراً عند بدء التحميل: AdsterraAds يتحقق
+        // من الإطار وغياب 403، وعند الفشل نرجع إلى Start.io ونعيد
+        // محاولة Adsterra بعد دقيقة بدل فراغ دائم أسفل الشاشة.
+        boolean started = AdsterraAds.showBanner(activity, bannerContainer,
+                this::saveAdsterraDiag, new AdsterraAds.ResultListener() {
+                    @Override public void onVerified() {
+                        adsterraBannerShown = true;
+                        Log.i(TAG, "Adsterra banner verified visible");
+                        saveAdsterraDiag("Adsterra banner verified visible");
+                    }
+                    @Override public void onFailed(String reason) {
+                        adsterraBannerShown = false;
+                        Log.e(TAG, "Adsterra banner failed: " + reason);
+                        saveAdsterraDiag("Adsterra banner failed: " + reason);
+                        if (destroyed || activity.isFinishing()) return;
+                        loadBanner();
+                        if (!adsterraRetryScheduled) {
+                            adsterraRetryScheduled = true;
+                            handler.postDelayed(() -> {
+                                adsterraRetryScheduled = false;
+                                if (!destroyed && !bannerLoaded) showAdsterraBannerFallback();
+                            }, 60_000);
+                        }
+                    }
+                });
+        if (started) {
             adsterraBannerShown = true;
-            Log.i(TAG, "Adsterra banner shown immediately");
-            saveAdsterraDiag("Adsterra banner shown immediately");
+            Log.i(TAG, "Adsterra banner loading");
+            saveAdsterraDiag("Adsterra banner loading");
         } else {
             saveAdsterraDiag("Adsterra banner could not be shown");
         }
@@ -190,11 +216,30 @@ public final class AdsManager {
     public void roundFinished() {
         long now = System.currentTimeMillis();
         if (now - lastInterstitialShownAt < INTERSTITIAL_MIN_INTERVAL_MS) return;
-        // Adsterra هي الأساسية للبيني، وStart.io احتياطية عند غيابها.
-        if (AdsterraAds.showInterstitial(activity)) {
+        // Adsterra هي الأساسية للبيني، وStart.io احتياطية عند غيابها
+        // أو فشل ملئها الموثّق (يُغلق الحوار الفارغ ثم يظهر البديل).
+        boolean adsterraStarted = AdsterraAds.showInterstitial(activity,
+                this::saveAdsterraDiag, new AdsterraAds.ResultListener() {
+                    @Override public void onVerified() {
+                        Log.i(TAG, "Adsterra interstitial verified visible");
+                        saveAdsterraDiag("Adsterra interstitial verified visible");
+                    }
+                    @Override public void onFailed(String reason) {
+                        Log.e(TAG, "Adsterra interstitial failed: " + reason);
+                        saveAdsterraDiag("Adsterra interstitial failed: " + reason);
+                        if (destroyed || activity.isFinishing()) return;
+                        if (interstitial != null && interstitialReady && interstitial.showAd()) {
+                            interstitial = null;
+                            interstitialReady = false;
+                            saveStartIoDiag("fallback interstitial shown after Adsterra failure");
+                        }
+                        preloadInterstitial();
+                    }
+                });
+        if (adsterraStarted) {
             lastInterstitialShownAt = now;
-            Log.i(TAG, "Adsterra primary interstitial shown");
-            saveAdsterraDiag("Adsterra primary interstitial shown");
+            Log.i(TAG, "Adsterra primary interstitial loading");
+            saveAdsterraDiag("Adsterra primary interstitial loading");
             preloadInterstitial();
         } else if (interstitial != null && interstitialReady && interstitial.showAd()) {
             lastInterstitialShownAt = now;

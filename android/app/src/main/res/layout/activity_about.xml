@@ -4,12 +4,17 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/bg_sky" android:layoutDirection="rtl" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="44dp" android:paddingBottom="16dp">
+        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="18dp" android:paddingBottom="16dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_card" android:gravity="center_horizontal"
+            android:background="@drawable/bg_card" android:elevation="5dp" android:gravity="center_horizontal"
             android:orientation="vertical" android:padding="20dp">
-            <ImageView android:id="@+id/aboutLogo" android:layout_width="84dp" android:layout_height="84dp"
-                android:contentDescription="شعار منو ده؟" android:scaleType="fitCenter"/>
+            <FrameLayout android:layout_width="96dp" android:layout_height="96dp"
+                android:background="@drawable/bg_logo" android:elevation="6dp"
+                android:padding="6dp">
+                <ImageView android:id="@+id/aboutLogo" android:layout_width="84dp"
+                    android:layout_height="84dp" android:layout_gravity="center"
+                    android:contentDescription="شعار منو ده؟" android:scaleType="fitCenter"/>
+            </FrameLayout>
             <TextView style="@style/TitleText" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:layout_marginTop="8dp"
                 android:text="منو ده؟" android:textSize="30sp"/>
@@ -27,7 +32,7 @@
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:background="@drawable/bg_card"
+            android:layout_marginTop="14dp" android:background="@drawable/bg_card" android:elevation="5dp"
             android:orientation="vertical" android:padding="18dp">
             <TextView style="@style/TitleText" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="الإعدادات" android:textSize="22sp"/>
@@ -39,11 +44,15 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent" android:layout_height="52dp"
                 android:layout_marginTop="14dp" android:text="سياسة خصوصية Start.io"
-                android:visibility="gone"/>
+                android:textColor="@color/navy" android:textFontWeight="800"
+                android:textStyle="bold" android:visibility="gone"
+                app:backgroundTint="#8CFFFFFF" app:cornerRadius="999dp"
+                android:insetBottom="0dp" android:insetTop="0dp"
+                app:strokeColor="@color/line" app:strokeWidth="1.5dp"/>
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:background="@drawable/bg_card"
+            android:layout_marginTop="14dp" android:background="@drawable/bg_card" android:elevation="5dp"
             android:orientation="vertical" android:padding="18dp">
             <TextView style="@style/TitleText" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="سياسة الخصوصية" android:textSize="22sp"/>
@@ -54,7 +63,7 @@
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:background="@drawable/bg_card"
+            android:layout_marginTop="14dp" android:background="@drawable/bg_card" android:elevation="5dp"
             android:orientation="vertical" android:padding="18dp">
             <TextView style="@style/TitleText" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="الترخيص" android:textSize="22sp"/>

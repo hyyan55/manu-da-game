@@ -12,6 +12,20 @@
         <item name="android:navigationBarColor">@color/sky3</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-    <style name="TitleText"><item name="android:fontFamily">@font/cairo</item><item name="android:textColor">@color/navy_dark</item><item name="android:textStyle">bold</item></style>
-    <style name="BodyText"><item name="android:fontFamily">@font/cairo</item><item name="android:textColor">@color/ink</item></style>
+    <!-- أوزان Cairo كما في الموقع (500-900)؛ textFontWeight يعمل من API 28 ويُتجاهل قبلها -->
+    <style name="TitleText">
+        <item name="android:fontFamily">@font/cairo</item>
+        <item name="android:textColor">@color/navy_dark</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textFontWeight">900</item>
+    </style>
+    <style name="BodyText">
+        <item name="android:fontFamily">@font/cairo</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <!-- إطار صورة الإعلان: زوايا 22dp كما في .photo-frame بالموقع -->
+    <style name="PhotoShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
+    </style>
 </resources>

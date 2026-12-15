@@ -9,7 +9,9 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -42,7 +44,10 @@ public final class MainActivity extends AppCompatActivity {
     private AdsManager ads;
 
     private ImageView genieImage;
+    private View speechWrap;
     private TextView speechText;
+    private View sceneRow;
+    private View questionGhostRow;
     private View questionBox;
     private TextView questionNumber;
     private TextView questionText;
@@ -135,8 +140,17 @@ public final class MainActivity extends AppCompatActivity {
         Bitmap logoBitmap = images.assetBitmap("genie/logo.png");
         if (logoBitmap != null) logo.setImageBitmap(logoBitmap);
         genieImage = findViewById(R.id.genieImage);
+        speechWrap = findViewById(R.id.speechWrap);
         speechText = findViewById(R.id.speechText);
-        questionBox = findViewById(R.id.questionBox);
+        sceneRow = findViewById(R.id.sceneRow);
+        questionGhostRow = findViewById(R.id.questionGhostRow);
+        questionBox = findViewById(R.id.questionBoxWrap);
+        ImageView footerLogo = findViewById(R.id.footerLogo);
+        if (logoBitmap != null) footerLogo.setImageBitmap(logoBitmap);
+        // تحميل التعابير الخمسة مسبقاً كما في الموقع حتى لا يتأخر التبديل
+        for (String face : new String[]{"welcome", "thinking", "happy", "puzzled", "angry"}) {
+            images.assetBitmap("genie/char-" + face + ".png");
+        }
         questionNumber = findViewById(R.id.questionNumber);
         questionText = findViewById(R.id.questionText);
         questionProgress = findViewById(R.id.questionProgress);
@@ -167,8 +181,9 @@ public final class MainActivity extends AppCompatActivity {
                 R.id.undoButton, R.id.restartButton, R.id.correctButton, R.id.wrongButton,
                 R.id.againButton, R.id.learnButton, R.id.again2Button};
         for (int id : buttonIds) allButtons.add(findViewById(id));
-        // طفو هادئ للجنّي كما في الهوية الأصلية
-        floatAnimator = ObjectAnimator.ofFloat(genieImage, "translationY", 0f, -12f);
+        // طفو هادئ للجنّي كما في الموقع: ‎-6dp‎ في دورة 4.5 ثانية ذهاباً وإياباً
+        float floatPx = -6f * getResources().getDisplayMetrics().density;
+        floatAnimator = ObjectAnimator.ofFloat(genieImage, "translationY", 0f, floatPx);
         floatAnimator.setDuration(2250);
         floatAnimator.setRepeatMode(ValueAnimator.REVERSE);
         floatAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -329,7 +344,7 @@ public final class MainActivity extends AppCompatActivity {
             String text = step.optString("text");
             questionText.setText(text);
             int len = text.length();
-            questionText.setTextSize(len <= 30 ? 21 : len <= 48 ? 19 : len <= 64 ? 18 : 16); // كامل بلا قص: الصندوق بعرض الشاشة
+            questionText.setTextSize(len <= 30 ? 21 : len <= 48 ? 19 : len <= 64 ? 17.5f : 16); // كامل بلا قص: الصندوق بعرض الشاشة
             if (!"sorry".equals(vm.mood) && !"angry".equals(vm.mood)) setMood("thinking");
             show("question");
         } else if ("announce".equals(type)) {
@@ -357,23 +372,85 @@ public final class MainActivity extends AppCompatActivity {
         vm.screen = screen;
         startPanel.setVisibility("start".equals(screen) ? View.VISIBLE : View.GONE);
         questionPanel.setVisibility("question".equals(screen) ? View.VISIBLE : View.GONE);
+        questionGhostRow.setVisibility("question".equals(screen) ? View.VISIBLE : View.GONE);
         announcePanel.setVisibility("announce".equals(screen) ? View.VISIBLE : View.GONE);
         giveUpPanel.setVisibility("giveup".equals(screen) ? View.VISIBLE : View.GONE);
         boolean question = "question".equals(screen);
+        boolean start = "start".equals(screen);
         float density = getResources().getDisplayMetrics().density;
-        int genieW = Math.round(("start".equals(screen) ? 166 : question ? 152 : 132) * density);
-        int genieH = Math.round(("start".equals(screen) ? 320 : question ? 293 : 254) * density);
-        android.view.ViewGroup.LayoutParams lp = genieImage.getLayoutParams();
-        if (lp.width != genieW || lp.height != genieH) {
-            lp.width = genieW;
-            lp.height = genieH;
-            genieImage.setLayoutParams(lp);
+        float widthDp = getResources().getDisplayMetrics().widthPixels / density;
+        float heightDp = getResources().getDisplayMetrics().heightPixels / density;
+        // مقاسات الجنّي لكل شاشة كما في الموقع، مع قاعدتي الشاشات الضيقة
+        // (max-width: 380px) والقصيرة (max-height: 700px) بنفس ترتيب CSS:
+        // قاعدة القصيرة تأتي أخيراً فتغلب عند اجتماعهما.
+        int genieWDp = start ? 166 : question ? 152 : 132;
+        int genieHDp = start ? 320 : question ? 293 : 254;
+        float titleSp = start ? 43 : 34;
+        int photoWDp = 196, photoHDp = 168, answerHDp = 50, qboxMinDp = 78;
+        if (widthDp <= 380) {
+            genieWDp = start ? 148 : question ? 130 : 112;
+            genieHDp = start ? 285 : question ? 251 : 216;
+            if (start) titleSp = 37.5f;
         }
+        if (heightDp <= 700) {
+            genieWDp = start ? 138 : question ? 134 : 108;
+            genieHDp = start ? 266 : question ? 258 : 208;
+            if (start) titleSp = 37;
+            photoWDp = 168; photoHDp = 144; answerHDp = 46; qboxMinDp = 72;
+        }
+        setSizeDp(genieImage, genieWDp, genieHDp, density);
+        setSizeDp(announcePhoto, photoWDp, photoHDp, density);
+        for (Button b : answerButtons) setSizeDp(b, -1, answerHDp, density);
+        findViewById(R.id.questionBox).setMinimumHeight(Math.round(qboxMinDp * density));
+        // زر العب بعرض min(280, 86%) كما في الموقع، وزر الإعدادات بنفس العرض
+        int playWDp = Math.min(280, Math.round((widthDp - 28) * 0.86f));
+        setSizeDp(findViewById(R.id.startButton), playWDp, -1, density);
+        setSizeDp(findViewById(R.id.aboutButton), playWDp, -1, density);
+        ((TextView) findViewById(R.id.startLead)).setTextSize(heightDp <= 700 ? 15.5f : 17);
         // عنوان الموقع: أكبر في شاشة البداية (2.7rem) وأصغر بعدها (2.15rem)
-        ((TextView) findViewById(R.id.titleText))
-                .setTextSize("start".equals(screen) ? 43 : 34);
+        ((TextView) findViewById(R.id.titleText)).setTextSize(titleSp);
         questionBox.setVisibility(question ? View.VISIBLE : View.GONE);
-        speechText.setVisibility(question ? View.GONE : View.VISIBLE);
+        speechWrap.setVisibility(question ? View.GONE : View.VISIBLE);
+        // فقاعة البداية بلا هوامش ووسط الجنّي؛ في الإعلان/غلبتني هوامش 6/10
+        ViewGroup.MarginLayoutParams speechLp =
+                (ViewGroup.MarginLayoutParams) speechWrap.getLayoutParams();
+        speechLp.topMargin = start ? 0 : Math.round(6 * density);
+        speechLp.bottomMargin = start ? 0 : Math.round(10 * density);
+        speechWrap.setLayoutParams(speechLp);
+        speechText.setTextSize(start ? 17 : 18);
+        // فجوة المشهد: 12 تحت صندوق السؤال، و8 في باقي الشاشات
+        ViewGroup.MarginLayoutParams sceneLp =
+                (ViewGroup.MarginLayoutParams) sceneRow.getLayoutParams();
+        sceneLp.topMargin = Math.round((question ? 12 : 8) * density);
+        sceneRow.setLayoutParams(sceneLp);
+        // الجنّي وسطاً في البداية والسؤال، وأعلى المشهد في الإعلان/غلبتني
+        android.widget.LinearLayout.LayoutParams genieLp =
+                (android.widget.LinearLayout.LayoutParams) genieImage.getLayoutParams();
+        genieLp.gravity = (start || question) ? Gravity.CENTER_VERTICAL : Gravity.TOP;
+        genieImage.setLayoutParams(genieLp);
+        // صعود اللوحة كما في الموقع (rise ‏.3s) وصورة الإعلان تكبر (pop ‏.45s)
+        View panel = start ? startPanel : question ? questionPanel
+                : "announce".equals(screen) ? announcePanel : giveUpPanel;
+        panel.setAlpha(0f);
+        panel.setTranslationY(10 * density);
+        panel.animate().alpha(1f).translationY(0f).setDuration(300).start();
+        if ("announce".equals(screen)) {
+            announcePhoto.setScaleX(0.8f);
+            announcePhoto.setScaleY(0.8f);
+            announcePhoto.animate().scaleX(1f).scaleY(1f).setDuration(450).start();
+        }
+    }
+
+    private static void setSizeDp(View view, int widthDp, int heightDp, float density) {
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        boolean changed = false;
+        if (widthDp > 0 && lp.width != Math.round(widthDp * density)) {
+            lp.width = Math.round(widthDp * density); changed = true;
+        }
+        if (heightDp > 0 && lp.height != Math.round(heightDp * density)) {
+            lp.height = Math.round(heightDp * density); changed = true;
+        }
+        if (changed) view.setLayoutParams(lp);
     }
 
     /** جنّي واحد فقط: تبديل فوري للصورة بلا طبقة تحتية ولا وجه شبحي. */

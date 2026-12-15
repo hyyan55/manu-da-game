@@ -64,6 +64,25 @@ test('banner below game, privacy mentions ads, webview confined to Adsterra fall
   assert.match(ads, /showAdsterraBannerFallback\(\);[\s\S]*?initSdk\(activity\);/);
   assert.match(ads, /KEY_ADSTERRA/);
   assert.match(read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java'), /setDomStorageEnabled\(true\)/);
-  assert.match(ads, /AdsterraAds\.showInterstitial\(activity\)/);
+  assert.match(ads, /AdsterraAds\.showInterstitial\(activity,/);
   assert.match(read('android/app/src/main/assets/privacy.txt'), /Adsterra/);
+});
+
+test('ad pages send referrer, failure falls back instead of blank forever', () => {
+  for (const page of ['public/ad-banner.html', 'public/ad-interstitial.html']) {
+    const html = read(page);
+    assert.match(html, /name="referrer" content="strict-origin-when-cross-origin"/, page);
+    assert.doesNotMatch(html, /dir="rtl"/, page);
+  }
+  const app = read('src/app.js');
+  assert.match(app, /ad-banner\.html/);
+  assert.match(app, /strict-origin-when-cross-origin/);
+  const adsterra = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java');
+  assert.match(adsterra, /onReceivedHttpError/);
+  assert.match(adsterra, /bauval\.org/);
+  assert.match(adsterra, /shouldOverrideUrlLoading/);
+  const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
+  assert.match(ads, /Adsterra banner failed/);
+  assert.match(ads, /Adsterra interstitial failed/);
+  assert.match(ads, /60_000/);
 });

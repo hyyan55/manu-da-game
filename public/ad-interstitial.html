@@ -1,10 +1,17 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar">
 <head>
 <meta charset="utf-8">
+<!-- شبكة الإعلان تتحقق من نطاق الصفحة: لا تحجب Referer عنها.
+     خادم اللعبة يرسل no-referrer افتراضياً، وهذه الصفحة استثناء. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>منو ده؟</title>
-<style>html,body{margin:0;padding:0;min-height:100%;background:#fff}body{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px}</style>
+<style>
+  html,body{margin:0;padding:0;min-height:100%;background:#fff}
+  body{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px}
+  iframe{display:block;max-width:100%;border:0}
+</style>
 </head>
 <body>
 <script>

@@ -34,9 +34,13 @@ public final class AboutActivity extends AppCompatActivity {
         String diag = getSharedPreferences(
                 com.hayyan.manuda.ads.AdsManager.PREFS, MODE_PRIVATE)
                 .getString(com.hayyan.manuda.ads.AdsManager.KEY_LAST_ERROR, null);
-        ((TextView) findViewById(R.id.adsDiagText)).setText(diag == null
-                ? "حالة الإعلانات: لا تشخيص بعد"
-                : "حالة الإعلانات: " + diag);
+        // سطر التشخيص لا يظهر للمستخدم إلا عند وجود خطأ فعلي مسجل
+        TextView adsDiag = findViewById(R.id.adsDiagText);
+        if (diag == null) {
+            adsDiag.setVisibility(View.GONE);
+        } else {
+            adsDiag.setText("حالة الإعلانات: " + diag);
+        }
         ((TextView) findViewById(R.id.privacyText)).setText(readAsset("privacy.txt"));
         ((TextView) findViewById(R.id.licenseText)).setText(readAsset("license.txt"));
 

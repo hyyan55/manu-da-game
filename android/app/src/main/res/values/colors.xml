@@ -7,4 +7,5 @@
     <color name="ink">#17324A</color><color name="ink_soft">#4D6A80</color>
     <color name="paper">#EEF6FB</color><color name="paper2">#DCEBF5</color><color name="line">#C3D9EA</color>
     <color name="white">#FFFFFF</color><color name="amber_bg">#FDF3D7</color><color name="amber_ink">#7A5B00</color>
+    <color name="placeholder">#8AA5B8</color>
 </resources>

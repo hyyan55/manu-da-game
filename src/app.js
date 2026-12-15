@@ -33,7 +33,10 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
   app.use(express.json({ limit: '32kb' }));
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Referrer-Policy', 'no-referrer');
+    // صفحتا الإعلان استثناء: شبكة Adsterra تتحقق من نطاق الصفحة
+    // المعتمد عبر Referer/Origin، وحجبه بـno-referrer قد يمنع الملء.
+    const isAdPage = req.path === '/ad-banner.html' || req.path === '/ad-interstitial.html';
+    res.set('Referrer-Policy', isAdPage ? 'strict-origin-when-cross-origin' : 'no-referrer');
     next();
   });
   app.use(express.static(path.join(__dirname, '..', 'public')));
