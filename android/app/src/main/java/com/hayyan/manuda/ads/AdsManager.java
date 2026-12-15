@@ -45,9 +45,9 @@ public final class AdsManager {
 
     private void showBanner() {
         if (destroyed || bannerShown || bannerLoading || bannerContainer == null) return;
-        // الحاوية ظاهرة أثناء التحميل: سكربت الشبكة يفحص قابلية
-        // الرؤية، والتحميل في حاوية مخفية قد يمنع بناء الإطار.
-        bannerContainer.setVisibility(View.VISIBLE);
+        // الحاوية مخفية أثناء التحميل فلا تحجز مساحة فارغة ولا
+        // تقصّ زر «الإعدادات وحول»؛ تظهر فقط عند تحقق الإعلان.
+        bannerContainer.setVisibility(View.GONE);
         bannerLoading = true;
         boolean started = AdsterraAds.showBanner(activity, bannerContainer,
                 this::saveDiag, new AdsterraAds.ResultListener() {

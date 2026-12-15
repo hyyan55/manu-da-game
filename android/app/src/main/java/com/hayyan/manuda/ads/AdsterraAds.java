@@ -82,29 +82,42 @@ final class AdsterraAds {
             if (diag != null) diag.onDiag("Adsterra banner not configured");
             return false;
         }
-        // البانر ظاهر في حاويته من أول لحظة: التحميل الخفي
-        // (alpha=0 + حاوية GONE) كان يجعل سكربت الشبكة يراه غير
-        // مرئي فلا يملأ، فيبقى البانر فارغاً عند المستخدم.
-        // الخلفية شفافة فلا شريط أبيض، وإن فشل الملء تنطوي
-        // الحاوية وتُعاد المحاولة بعد دقيقة من AdsManager.
+        // لا مساحة محجوزة ولا تغطية لأي زر: الحاوية GONE أثناء
+        // التحميل، والبانر يُحمَّل خفياً (alpha=0، غير قابل للمس)
+        // كما في v3.2.5 التي امتلأت فعلاً على هاتف المستخدم
+        // (أيقونة الهدية وإعلان New message). حجز 100dp فارغة
+        // أثناء التحقق في v3.2.10-v3.2.12 ضغط الشاشة وقصّ زر
+        // «الإعدادات وحول» ولم يملأ شيئاً (iframes=1 pixels=0%).
+        // لا تظهر الحاوية إلا بعد تحقق محتوى مرئي، وحينها تنكمش
+        // منطقة التمرير فوقها فلا يُغطى أي زر أبداً.
         container.removeAllViews();
-        container.setVisibility(View.VISIBLE);
+        container.setVisibility(View.GONE);
+        final WebView[] holder = new WebView[1];
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
+                WebView web = holder[0];
+                detachPreload(web);
+                web.setAlpha(1f);
+                web.setClickable(true);
+                web.setFocusable(true);
+                container.removeAllViews();
+                container.addView(web, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 100)));
                 container.setVisibility(View.VISIBLE);
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
+                detachPreload(holder[0]);
+                holder[0].destroy();
                 container.removeAllViews();
                 container.setVisibility(View.GONE);
                 if (result != null) result.onFailed(reason);
             }
         };
         WebView web = createWebView(activity, diag, wrapped, null, false);
-        web.setAlpha(1f);
-        web.setClickable(true);
-        container.addView(web, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 100)));
+        holder[0] = web;
+        int width = activity.getResources().getDisplayMetrics().widthPixels;
+        attachPreload(activity, web, width, dp(activity, 100));
         if (diag != null) diag.onDiag("Adsterra banner loading 320x50+social");
         web.loadUrl(AdsConfig.ADSTERRA_BANNER_URL);
         return true;

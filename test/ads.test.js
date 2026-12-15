@@ -197,12 +197,23 @@ test('v3.2.11: verification settles without JS callback, no reload', () => {
   assert.match(adsterra, /Adsterra verifying: iframes=/);
 });
 
-test('v3.2.12: social widget repositioned in strip, DOM media verifies', () => {
-  const banner = read('public/ad-banner.html');
-  assert.match(banner, /MutationObserver/);
-  assert.match(banner, /position','fixed','important'/);
-  assert.match(banner, /max-height','100vh','important'/);
+test('v3.2.13: banner preloads hidden, never covers a button, pages back to proven v3.2.6', () => {
   const ads = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsterraAds.java');
+  // الحاوية مخفية أثناء التحميل، والبانر تحميل خفي كما v3.2.5
+  // التي امتلأت فعلاً؛ حجز 100dp فارغة قصّ زر الإعدادات وحول
+  assert.match(ads, /container\.setVisibility\(View\.GONE\)/);
+  assert.match(ads, /attachPreload\(activity, web, width, dp\(activity, 100\)\)/);
+  assert.match(ads, /container\.setVisibility\(View\.VISIBLE\)/);
+  const mgr = read('android/app/src/main/java/com/hayyan/manuda/ads/AdsManager.java');
+  assert.doesNotMatch(mgr, /bannerContainer\.setVisibility\(View\.VISIBLE\)/);
+  const main = read('android/app/src/main/res/layout/activity_main.xml');
+  assert.match(main, /bannerContainer[\s\S]*?android:visibility="gone"/);
+  // صفحتا v3.2.6 المثبت امتلاؤهما: بلا سكربت إعادة تموضع v3.2.12
+  for (const page of ['public/ad-banner.html', 'public/ad-interstitial.html']) {
+    assert.doesNotMatch(read(page), /MutationObserver/, page);
+    assert.match(read(page), /bauval\.org\/14\/06a431be6580740ef4e1838a75c60cb0/, page);
+  }
   assert.match(ads, /naturalWidth>40/);
   assert.match(ads, /INTERSTITIAL_COUNTDOWN_S = 8/);
+  assert.match(ads, /blocked auto redirect/);
 });
