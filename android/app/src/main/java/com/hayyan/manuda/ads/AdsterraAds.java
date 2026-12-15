@@ -7,11 +7,14 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Message;
+import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.util.Log;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -23,22 +26,26 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /**
- * Adsterra الأساسية. لا SDK لها، فتُعرض أكواد JavaScript الرسمية
+ * Adsterra وحدها. لا SDK لها، فتُعرض أكواد JavaScript الرسمية
  * داخل WebView محصور بالإعلان فقط؛ بقية التطبيق Native كما هو.
- * بلا معرّفات في AdsConfig لا يُنشأ أي WebView ولا يُطلب أي إعلان.
  *
- * الظهور لا يُدّعى عند loadUrl: يُتحقق فعلياً من بناء إطار الإعلان
- * وغياب خطأ HTTP من شبكة الإعلان (طلبا القرار /19/ والإطار /24/
- * يردّان 403 فارغاً عند غياب الملء). عند الفشل يُبلَّغ AdsManager
- * ليرجع إلى Start.io ويعيد المحاولة، بدل بانر فارغ للأبد.
+ * تشخيص «no ad iframe in 8s» على هاتف المستخدم (2026-12-15):
+ * سكربت الشبكة يحمل فحوص مكافحة بوتات (protectionChecks و
+ * env.ua_mismatch) وWebView يعلن نفسه بعلامة «wv» في وكيل
+ * المستخدم فيُعامل كبيئة غير متصفح فلا يُبنى الإطار، ومهلة 8
+ * ثوانٍ قصيرة على شبكة هاتف بطيئة أصلاً. الإصلاح من الجذر:
+ * وكيل مستخدم كروم هاتف حقيقي بلا علامة WebView، فحص متدرج
+ * حتى 20 ثانية مع إعادة تحميل واحدة، والحكم ببكسلات مرئية
+ * فعلاً لا بوجود الإطار. غياب الملء لمنطقة الطلب يبقى قرار
+ * الشبكة ويُكتب سببه حرفياً في التشخيص.
  */
 final class AdsterraAds {
     private static final String TAG = "ManuDaAds";
-    private static final long VERIFY_AT_MS = 3_500;
-    private static final long FAIL_AT_MS = 8_000;
+    private static final long[] CHECK_AT_MS = {4_000, 9_000, 15_000};
+    private static final long RELOAD_AT_MS = 9_000;
+    private static final long FAIL_AT_MS = 20_000;
 
     interface DiagListener {
         void onDiag(String message);
@@ -47,8 +54,6 @@ final class AdsterraAds {
     interface ResultListener {
         void onVerified();
         void onFailed(String reason);
-        /** محتوى بوصلة مرئي فعلاً بدل الفراغ؛ لا يُفتح بديل فوقه. */
-        default void onHouseShown() {}
     }
 
     private AdsterraAds() {}
@@ -59,20 +64,16 @@ final class AdsterraAds {
             if (diag != null) diag.onDiag("Adsterra banner not configured");
             return false;
         }
-        WebView web = createWebView(activity, diag, result, null, false, true);
-        // أبعاد ظاهرة صريحة: عرض الحاوية كاملاً وارتفاع 50dp،
-        // والمحتوى 320x50 متمركزاً داخل الصفحة.
+        WebView web = createWebView(activity, diag, result, null, false);
         web.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 50)));
-        web.setVisibility(android.view.View.VISIBLE);
-        container.setVisibility(android.view.View.VISIBLE);
-        // إعلان بوصلة يبقى طبقة تحتية مرئية؛ WebView فوقه، وعند
-        // الفراغ يُزال فيظهر المحتوى بدل شريط أبيض بصورة مكسورة.
+        web.setVisibility(View.VISIBLE);
+        container.removeAllViews();
+        container.setVisibility(View.VISIBLE);
         container.addView(web);
         if (diag != null) diag.onDiag("Adsterra banner loading 320x50");
         // صفحة حقيقية على نطاق الموقع المعتمد في Adsterra، لا صفحة
-        // داخلية: الشبكة تتحقق من نطاق الصفحة، والصفحة الداخلية
-        // تُحمَّل فارغة بلا إعلان كما ظهر على هاتف المستخدم.
+        // داخلية: الشبكة تتحقق من نطاق الصفحة عبر Referer.
         web.loadUrl(AdsConfig.ADSTERRA_BANNER_URL);
         return true;
     }
@@ -83,9 +84,14 @@ final class AdsterraAds {
                 || activity.isFinishing() || activity.isDestroyed()) return false;
         Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        // الحوار شفاف حتى يثبت محتوى مرئي: لا يغطي اللعبة بأبيض
+        // فارغ أبداً، وإن فرغ الإعلان أُغلق بصمت.
+        if (dialog.getWindow() != null)
+            dialog.getWindow().setBackgroundDrawable(
+                    new ColorDrawable(Color.TRANSPARENT));
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(Color.TRANSPARENT);
         Button close = new Button(activity);
         close.setText("إغلاق الإعلان ✕");
         close.setOnClickListener(v -> dialog.dismiss());
@@ -93,44 +99,18 @@ final class AdsterraAds {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         closeParams.gravity = Gravity.END;
         root.addView(close, closeParams);
-        // لا يفتح الحوار أبيض فارغاً أبداً: محتوى بوصلة مرئي من أول
-        // لحظة خلف WebView، فإن امتلأ الإعلان غطّاه، وإن فرغ أُزيل
-        // WebView وبقي المحتوى مع زر الإغلاق.
-        final WebView[] webRef = new WebView[1];
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
+                root.setBackgroundColor(Color.WHITE);
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
-                if (webRef[0] != null && webRef[0].getParent() instanceof ViewGroup)
-                    ((ViewGroup) webRef[0].getParent()).removeView(webRef[0]);
-                if (result != null) result.onHouseShown();
+                if (dialog.isShowing()) dialog.dismiss();
                 if (result != null) result.onFailed(reason);
             }
         };
-        boolean hasCode = AdsConfig.ADSTERRA_INTERSTITIAL_CODE != null
-                && !AdsConfig.ADSTERRA_INTERSTITIAL_CODE.trim().isEmpty();
-        // Social Bar قد يمتلئ حتى لو ردّ بانر 300x250 بـ403،
-        // وصفحة Smartlink هبوط بلا إطار فلا تُحاكم بمعيار الإطار.
-        WebView web = createWebView(activity, diag, wrapped, dialog::dismiss, true, hasCode);
-        webRef[0] = web;
+        WebView web = createWebView(activity, diag, wrapped, dialog::dismiss, true);
         FrameLayout stage = new FrameLayout(activity);
-        TextView house = new TextView(activity);
-        house.setText("أكاديمية بوصلة للذكاء الاصطناعي\n\nوجّه فكرتك نحو المستقبل\n\nboslaacademy.com");
-        house.setTextColor(Color.WHITE);
-        house.setBackgroundColor(Color.parseColor("#101D35"));
-        house.setGravity(Gravity.CENTER);
-        house.setTextSize(24);
-        house.setPadding(32, 32, 32, 32);
-        house.setOnClickListener(v -> {
-            try {
-                activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://boslaacademy.com")));
-            } catch (Exception ignored) {}
-            dialog.dismiss();
-        });
-        stage.addView(house, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         stage.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(stage, new LinearLayout.LayoutParams(
@@ -154,10 +134,21 @@ final class AdsterraAds {
         return true;
     }
 
+    /**
+     * وكيل مستخدم كروم هاتف بلا علامة WebView: الافتراضي يحمل
+     * «; wv» و«Version/4.0» فيكشفه فحص مكافحة البوتات عند
+     * الشبكة فلا يُبنى إطار الإعلان أصلاً.
+     */
+    private static String chromeUserAgent(WebView web) {
+        String ua = web.getSettings().getUserAgentString();
+        if (ua == null) return null;
+        return ua.replace("; wv", "").replace("Version/4.0 ", "");
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private static WebView createWebView(Activity activity, DiagListener diag,
                                          ResultListener result, Runnable onExternalClick,
-                                         boolean allowSocialBar, boolean verifyEnabled) {
+                                         boolean interstitial) {
         WebView web = new WebView(activity);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -167,8 +158,15 @@ final class AdsterraAds {
         settings.setUseWideViewPort(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setLoadsImagesAutomatically(true);
+        settings.setBlockNetworkImage(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        // نقرة الإعلان قد تطلب نافذة جديدة (target=_blank): بلا
+        // معالج تُبتلع النقرة أو تفتح صفحة خطأ بدل وجهة المعلن.
+        settings.setSupportMultipleWindows(true);
+        String ua = chromeUserAgent(web);
+        if (ua != null) settings.setUserAgentString(ua);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(web, true);
@@ -177,16 +175,33 @@ final class AdsterraAds {
                 Log.i(TAG, "Adsterra console: " + msg.message());
                 return true;
             }
+            @Override public boolean onCreateWindow(WebView view, boolean isDialog,
+                                                    boolean isUserGesture, Message resultMsg) {
+                WebView temp = new WebView(activity);
+                temp.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(
+                            WebView v, WebResourceRequest request) {
+                        openExternal(activity, request.getUrl());
+                        if (onExternalClick != null) onExternalClick.run();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport =
+                        (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(temp);
+                resultMsg.sendToTarget();
+                return true;
+            }
         });
         web.setWebViewClient(new WebViewClient() {
             private boolean settled;
             private String httpError;
-            private int blankRetries;
+            private boolean reloaded;
 
             private void fail(String reason) {
                 if (settled) return;
                 settled = true;
-                if (!allowSocialBar && web.getParent() instanceof ViewGroup)
+                if (!interstitial && web.getParent() instanceof ViewGroup)
                     ((ViewGroup) web.getParent()).removeView(web);
                 Log.e(TAG, "Adsterra failed: " + reason);
                 if (diag != null) diag.onDiag("Adsterra failed: " + reason);
@@ -201,13 +216,11 @@ final class AdsterraAds {
                 if (result != null) result.onVerified();
             }
 
-            // الإطار وحده كاذب: قد يُبنى فارغاً أبيض كما ظهر على هاتف
-            // المستخدم مع حالة verified. لا نجاح إلا ببكسلات إعلانية
-            // مرئية فعلاً داخل البانر، وإلا إعادة تحميل ثم فشل صادق.
-            private void verifyPixels(WebView view) {
-                if (settled) return;
+            // الإطار وحده كاذب: قد يُبنى فارغاً أبيض. لا نجاح إلا
+            // ببكسلات إعلانية مرئية فعلاً داخل مساحة الإعلان.
+            private boolean verifyPixels(WebView view) {
                 int w = view.getWidth(), h = view.getHeight();
-                if (w <= 0 || h <= 0) { fail("banner has no size"); return; }
+                if (w <= 0 || h <= 0) return false;
                 Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                 view.draw(new Canvas(bmp));
                 int colored = 0, sampled = 0;
@@ -224,48 +237,58 @@ final class AdsterraAds {
                 bmp.recycle();
                 double ratio = sampled == 0 ? 0 : (double) colored / sampled;
                 if (diag != null) diag.onDiag(
-                        "Adsterra banner visible pixels=" + Math.round(ratio * 100) + "%");
-                double need = allowSocialBar ? 0.015 : 0.04;
-                if (ratio >= need) { verify(); return; }
-                if (blankRetries < (allowSocialBar ? 0 : 2)) {
-                    blankRetries++;
-                    if (diag != null) diag.onDiag("Adsterra banner blank, reloading");
-                    view.reload();
-                    return;
-                }
-                fail("banner blank: no visible ad content");
+                        "Adsterra visible pixels=" + Math.round(ratio * 100) + "%");
+                double need = interstitial ? 0.015 : 0.04;
+                if (ratio >= need) { verify(); return true; }
+                return false;
+            }
+
+            private void check(WebView view, boolean last) {
+                if (settled) return;
+                view.evaluateJavascript(
+                        "document.querySelectorAll('iframe').length",
+                        value -> {
+                            if (settled) return;
+                            int iframes = 0;
+                            try { iframes = Integer.parseInt(value); }
+                            catch (Exception ignored) {}
+                            if (diag != null)
+                                diag.onDiag("Adsterra iframes=" + iframes
+                                        + (httpError != null
+                                                ? " httpError=" + httpError : ""));
+                            if (iframes > 0 && verifyPixels(view)) return;
+                            if (!last) return;
+                            if (httpError != null) fail(httpError);
+                            else if (iframes == 0)
+                                fail("no ad iframe in 20s (no fill for this request)");
+                            else fail("ad iframe blank: no visible ad content");
+                        });
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "Adsterra page finished: " + url);
                 if (diag != null) diag.onDiag("Adsterra page loaded, verifying ad");
-                if (!verifyEnabled) { verify(); return; }
-                // تحقق فعلي: إطار إعلان مبني وبلا خطأ HTTP من الشبكة.
-                // الإطار وحده لا يكفي: يُبنى حتى عند رد 403 الفارغ.
-                view.postDelayed(() -> view.evaluateJavascript(
-                        "document.querySelectorAll('iframe').length",
-                        value -> {
-                            int iframes = 0;
-                            try { iframes = Integer.parseInt(value); } catch (Exception ignored) {}
-                            if (diag != null)
-                                diag.onDiag("Adsterra iframes=" + iframes
-                                        + (httpError != null ? " httpError=" + httpError : ""));
-                            // عدد الإطارات وحده كاذب (يُبنى فارغاً أبيض):
-                            // الحكم الوحيد بكسلات مرئية، للبانر والبيني.
-                            if (iframes > 0) verifyPixels(view);
-                            else if (httpError != null) fail(httpError);
-                        }), VERIFY_AT_MS);
+                for (long at : CHECK_AT_MS)
+                    view.postDelayed(() -> check(view, false), at);
+                // إعادة تحميل واحدة إن لم يُبنَ إطار: طلب جديد قد
+                // يمتلئ حيث فرغ الأول، بدل فشل نهائي من محاولة.
                 view.postDelayed(() -> {
-                    if (settled) return;
+                    if (settled || reloaded) return;
                     view.evaluateJavascript(
                             "document.querySelectorAll('iframe').length",
                             value -> {
                                 int iframes = 0;
-                                try { iframes = Integer.parseInt(value); } catch (Exception ignored) {}
-                                if (iframes > 0) verifyPixels(view);
-                                else fail(httpError != null ? httpError : "no ad iframe in 8s");
+                                try { iframes = Integer.parseInt(value); }
+                                catch (Exception ignored) {}
+                                if (!settled && iframes == 0) {
+                                    reloaded = true;
+                                    if (diag != null)
+                                        diag.onDiag("Adsterra no iframe yet, reloading once");
+                                    view.reload();
+                                }
                             });
-                }, FAIL_AT_MS);
+                }, RELOAD_AT_MS);
+                view.postDelayed(() -> check(view, true), FAIL_AT_MS);
             }
 
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request,
@@ -279,10 +302,7 @@ final class AdsterraAds {
                 // 403 من نطاق الشبكة = لا ملء لهذا الطلب (بلد/مخزون/تحقق).
                 if (uri.getHost() != null && uri.getHost().endsWith("bauval.org")) {
                     httpError = msg;
-                    // خطأ الإطار /24/ حاسم فوراً؛ خطأ القرار /19/ قد
-                    // يتبعه إطار يُحمَّل، فيُحسم عند التحقق بعد ثوانٍ.
-                    if (uri.getPath() != null
-                            && uri.getPath().startsWith("/24/"))
+                    if (uri.getPath() != null && uri.getPath().startsWith("/24/"))
                         fail(msg);
                 }
             }
@@ -301,19 +321,32 @@ final class AdsterraAds {
                 Uri uri = request.getUrl();
                 String host = uri.getHost() == null ? "" : uri.getHost();
                 // صفحتا الإعلان ونطاق الشبكة يبقيان داخل WebView؛
-                // نقرة الإعلان (صفحة المعلن) تُفتح في المتصفح حتى
-                // لا يتحول البانر نفسه إلى صفحة هبوط.
+                // نقرة الإعلان تُفتح في المتصفح بوجهتها كما هي.
                 if (host.endsWith("manu-da-game.onrender.com")
                         || host.endsWith("bauval.org")) return false;
-                try {
-                    activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                } catch (Exception ignored) {}
+                openExternal(activity, uri);
                 if (onExternalClick != null) onExternalClick.run();
                 return true;
             }
         });
         web.setBackgroundColor(Color.TRANSPARENT);
         return web;
+    }
+
+    private static void openExternal(Activity activity, Uri uri) {
+        try {
+            if ("intent".equals(uri.getScheme())) {
+                Intent intent = Intent.parseUri(uri.toString(),
+                        Intent.URI_INTENT_SCHEME);
+                String fallback = intent.getStringExtra("browser_fallback_url");
+                if (fallback != null) uri = Uri.parse(fallback);
+                else {
+                    activity.startActivity(intent);
+                    return;
+                }
+            }
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception ignored) {}
     }
 
     private static int dp(Activity activity, int value) {

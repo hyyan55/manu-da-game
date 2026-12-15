@@ -2,7 +2,7 @@
 // Regression guard for the v3.0.0 launch crash + blank launcher icon:
 // R8 in the manual build kept only the three activities, so library
 // manifest providers (androidx.startup.InitializationProvider,
-// StartAppInitProvider) were obfuscated/removed and Android exited
+// providers) were obfuscated/removed and Android exited
 // instantly on open. The adaptive icon foreground existed only in
 // xxxhdpi with no monochrome layer, leaving a blank home-screen icon.
 const test = require('node:test');
@@ -21,7 +21,6 @@ test('manual build keeps every manifest component and guards the dex', () => {
   const rules = read('proguard-rules.pro');
   for (const cls of [
     'androidx.startup.InitializationProvider',
-    'com.startapp.**',
     'androidx.profileinstaller.ProfileInstallReceiver',
   ]) {
     assert.ok(rules.includes(`-keep class ${cls}`), `missing keep for ${cls}`);
@@ -45,10 +44,10 @@ test('adaptive icon foreground exists at every density, no monochrome', () => {
 });
 
 test('version is bumped consistently for the fix release', () => {
-  assert.match(read('app/build.gradle'), /versionCode 19/);
-  assert.match(read('app/build.gradle'), /versionName "3\.2\.2"/);
-  assert.match(read('build-native.py'), /VERSION_NAME = "3\.2\.2"/);
-  assert.match(read('build-native.py'), /VERSION_CODE = "19"/);
+  assert.match(read('app/build.gradle'), /versionCode 20/);
+  assert.match(read('app/build.gradle'), /versionName "3\.2\.3"/);
+  assert.match(read('build-native.py'), /VERSION_NAME = "3\.2.3"/);
+  assert.match(read('build-native.py'), /VERSION_CODE = "20"/);
 });
 
 test('v3.0.3: name-instantiated classes and styleable arrays survive R8', () => {

@@ -101,9 +101,6 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // تهيئة Start.io من النشاط قبل setContentView كما في مثالهم الرسمي،
-        // لا من Application (صندوق الموافقة يحتاج نشاطاً).
-        AdsManager.initSdk(this);
         setContentView(R.layout.activity_main);
         // targetSdk 35 يفرض edge-to-edge: بلا حشوة شريط التنقل ينزلق
         // البانر تحته فلا يظهر منه إلا شريط أبيض كما في لقطات المستخدم.

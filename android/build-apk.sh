@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Build «منو ده؟» release APK with Gradle (Start.io SDK needs
-# resource/manifest merging).
+# Build «منو ده؟» release APK with the official Gradle/AGP route.
 #
 # Required env:
 #   JAVA_HOME, ANDROID_HOME (platforms/android-35, build-tools/35.0.0)
 #   MANUDA_KEYSTORE, MANUDA_KEYSTORE_PASSWORD, MANUDA_KEY_PASSWORD
 #   MANUDA_KEY_ALIAS (default: manuda)
 #   GRADLE_BIN (default: gradle on PATH, else ~/workspace/apk-tools/gradle-8.9)
-# Start.io App ID is configured in AdsConfig.java; test ads are off
-# for the production build.
+# Adsterra codes live in AdsConfig.java.
 # Run bundle-assets.py first for the full bundled-assets build.
 # Output: ../manu-da-v3.0.4.apk + .sha256
 set -euo pipefail

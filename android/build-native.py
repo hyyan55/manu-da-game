@@ -20,8 +20,8 @@ JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
 DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.2.2"
-VERSION_CODE = "19"
+VERSION_NAME = "3.2.3"
+VERSION_CODE = "20"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)
 
@@ -86,7 +86,7 @@ def main():
         for el in list(application.findall(tag)):
             key = (tag, el.get(f"{{{NS}}}name"))
             if el.get(f"{{{TOOLS}}}node") == "remove":
-                # AGP manifest-merger directive (e.g. Start.io code init):
+                # AGP manifest-merger directive:
                 # drop the declaration and never merge the library copy.
                 removed_components.add(key)
                 application.remove(el)

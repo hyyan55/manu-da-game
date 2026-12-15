@@ -49,7 +49,7 @@ public final class AboutActivity extends AppCompatActivity {
         privacyOptions.setVisibility(View.VISIBLE);
         privacyOptions.setOnClickListener(v -> startActivity(new Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://www.start.io/policy/privacy-policy/"))));
+                Uri.parse("https://adsterra.com/privacy-policy/"))));
     }
 
     private String readAsset(String name) {

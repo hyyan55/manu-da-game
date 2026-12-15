@@ -43,7 +43,7 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/privacyOptionsButton"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent" android:layout_height="52dp"
-                android:layout_marginTop="14dp" android:text="سياسة خصوصية Start.io"
+                android:layout_marginTop="14dp" android:text="سياسة خصوصية Adsterra"
                 android:textColor="@color/navy" android:textFontWeight="800"
                 android:textStyle="bold" android:visibility="gone"
                 app:backgroundTint="#8CFFFFFF" app:cornerRadius="999dp"
