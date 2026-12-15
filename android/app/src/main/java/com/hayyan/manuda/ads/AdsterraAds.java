@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Message;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -218,7 +219,10 @@ final class AdsterraAds {
         settings.setLoadsImagesAutomatically(true);
         settings.setBlockNetworkImage(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        // البيني يعرض الإعلان فقط: لا نوافذ JS تلقائية أبداً،
+        // النافذة لا تُفتح إلا استجابة لنقرة صريحة من المستخدم.
+        // البانر كما هو (المستخدم: نوعاً ما كويس).
+        settings.setJavaScriptCanOpenWindowsAutomatically(!interstitial);
         // نقرة الإعلان قد تطلب نافذة جديدة (target=_blank): بلا
         // معالج تُبتلع النقرة أو تفتح صفحة خطأ بدل وجهة المعلن.
         settings.setSupportMultipleWindows(true);
@@ -227,6 +231,20 @@ final class AdsterraAds {
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(web, true);
+        // آخر لمسة حقيقية على الإعلان البيني: التنقل الخارجي لا
+        // يُسمح إلا بنقرة صريحة، وأي إعادة توجيه تلقائية أو
+        // نافذة منبثقة من صفحة الإعلان تُحجب ولا تدخل موقع
+        // المعلن طوالي كما اشتكى المستخدم (2026-12-15).
+        final long[] lastTouchAt = {0L};
+        if (interstitial) {
+            web.setOnTouchListener((v, event) -> {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN
+                        || action == MotionEvent.ACTION_UP)
+                    lastTouchAt[0] = System.currentTimeMillis();
+                return false;
+            });
+        }
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage msg) {
                 Log.i(TAG, "Adsterra console: " + msg.message());
@@ -234,10 +252,24 @@ final class AdsterraAds {
             }
             @Override public boolean onCreateWindow(WebView view, boolean isDialog,
                                                     boolean isUserGesture, Message resultMsg) {
+                if (interstitial && !isUserGesture
+                        && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                    Log.w(TAG, "Adsterra interstitial blocked auto popup");
+                    if (diag != null) diag.onDiag(
+                            "Adsterra interstitial blocked auto popup (no tap)");
+                    return false;
+                }
                 WebView temp = new WebView(activity);
                 temp.setWebViewClient(new WebViewClient() {
                     @Override public boolean shouldOverrideUrlLoading(
                             WebView v, WebResourceRequest request) {
+                        if (interstitial && !request.hasGesture()
+                                && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                            if (diag != null) diag.onDiag(
+                                    "Adsterra interstitial blocked auto redirect: "
+                                            + request.getUrl().getHost());
+                            return true;
+                        }
                         openExternal(activity, request.getUrl());
                         if (onExternalClick != null) onExternalClick.run();
                         return true;
@@ -387,6 +419,17 @@ final class AdsterraAds {
                 // نقرة الإعلان تُفتح في المتصفح بوجهتها كما هي.
                 if (host.endsWith("manu-da-game.onrender.com")
                         || host.endsWith("bauval.org")) return false;
+                // البيني: لا دخول لموقع المعلن إلا بنقرة صريحة
+                // (إيماءة تنقل أو لمسة حديثة على الإعلان نفسه).
+                // إعادة التوجيه التلقائية تُحجب ويبقى الإعلان
+                // معروضاً داخل الحوار فقط.
+                if (interstitial && !request.hasGesture()
+                        && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                    Log.w(TAG, "Adsterra interstitial blocked auto redirect: " + host);
+                    if (diag != null) diag.onDiag(
+                            "Adsterra interstitial blocked auto redirect: " + host);
+                    return true;
+                }
                 openExternal(activity, uri);
                 if (onExternalClick != null) onExternalClick.run();
                 return true;

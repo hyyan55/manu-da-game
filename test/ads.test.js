@@ -119,3 +119,16 @@ test('v3.2.5: interstitial preloads hidden, card-sized, never blank; wrong butto
   assert.match(main, /wrongButton[\s\S]*?غلط، كمّل[\s\S]*?backgroundTint="@color\/white"/);
   assert.match(main, /wrongButton[\s\S]*?minWidth="0dp"/);
 });
+
+test('v3.2.6: interstitial shows ad only, no auto entry to advertiser site', () => {
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  // لا نوافذ JS تلقائية في البيني، والبانر كما هو
+  assert.match(adsterra, /setJavaScriptCanOpenWindowsAutomatically\(!interstitial\)/);
+  // التنقل الخارجي بنقرة صريحة فقط: إيماءة أو لمسة حديثة
+  assert.match(adsterra, /lastTouchAt/);
+  assert.match(adsterra, /MotionEvent\.ACTION_DOWN/);
+  assert.match(adsterra, /!request\.hasGesture\(\)/);
+  assert.match(adsterra, /blocked auto redirect/);
+  assert.match(adsterra, /blocked auto popup/);
+  assert.match(adsterra, /!isUserGesture/);
+});
