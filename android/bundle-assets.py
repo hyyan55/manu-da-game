@@ -19,14 +19,14 @@ UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36
 def fetch(url, timeout=30):
     url = urllib.parse.quote(url, safe=":/?&=%#@!$'()*+,;~-._")
     last = None
-    for attempt in range(3):
+    for attempt in range(6):
         try:
             req = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:
             last = e
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(2.5 * (attempt + 1))
     raise last
 
 
@@ -60,6 +60,7 @@ def main():
     def grab(item):
         name, url = item
         clean = url.split("?")[0]
+        url = clean
         fn = hashlib.sha1(clean.encode()).hexdigest()[:16] + ".jpg"
         path = os.path.join(photos_dir, fn)
         try:
@@ -73,7 +74,7 @@ def main():
             return clean, None
 
     mapping = {}
-    with concurrent.futures.ThreadPoolExecutor(12) as ex:
+    with concurrent.futures.ThreadPoolExecutor(4) as ex:
         for (name, _url), (clean, fn) in zip(photos.items(), ex.map(grab, photos.items())):
             if fn:
                 mapping[clean] = fn
