@@ -27,6 +27,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 /**
  * Adsterra وحدها. لا SDK لها، فتُعرض أكواد JavaScript الرسمية
@@ -46,7 +47,23 @@ final class AdsterraAds {
     private static final String TAG = "ManuDaAds";
     private static final long[] CHECK_AT_MS = {3_000, 6_000, 10_000};
     private static final long RELOAD_AT_MS = 6_000;
-    private static final long FAIL_AT_MS = 12_000;
+    private static final long FAIL_AT_MS = 18_000;
+    private static final int INTERSTITIAL_COUNTDOWN_S = 8;
+    // حالة البيني الحالي: اللمسة لا تُحسب نقرة إعلان إلا والحوار
+    // ظاهر فعلاً. قبل ذلك كان التحميل الخفي يغطي أسفل الشاشة
+    // فيسجّل لمسات اللعب («العب تاني») كأنها نقرة على الإعلان،
+    // فيمرّ توجيه الشبكة التلقائي رغم حجب v3.2.6.
+    private static boolean interstitialVisible;
+    private static long explicitTapAt;
+    private static long touchDownAt;
+    private static float touchDownX, touchDownY;
+
+    private static boolean consumeExplicitTap() {
+        boolean ok = interstitialVisible && explicitTapAt > 0
+                && System.currentTimeMillis() - explicitTapAt < 2_000;
+        if (ok) explicitTapAt = 0;
+        return ok;
+    }
 
     interface DiagListener {
         void onDiag(String message);
@@ -65,38 +82,33 @@ final class AdsterraAds {
             if (diag != null) diag.onDiag("Adsterra banner not configured");
             return false;
         }
-        // تحميل مسبق خفي (alpha=0) خارج الحاوية: لا شريط فارغ
-        // أسفل الشاشة أثناء التحميل، ولا يُكشف إلا إعلان تحققت
-        // بكسلاته المرئية فعلاً. وحدة 320x50 وحدها لا تمتلئ
-        // لمنطقة المستخدم (403/فارغ)، وSocial Bar هي الممتلئة
-        // فعلياً، فالشريط 100dp ليظهر ودجتها كاملاً لا مقصوصاً.
-        container.setVisibility(View.GONE);
+        // البانر ظاهر في حاويته من أول لحظة: التحميل الخفي
+        // (alpha=0 + حاوية GONE) كان يجعل سكربت الشبكة يراه غير
+        // مرئي فلا يملأ، فيبقى البانر فارغاً عند المستخدم.
+        // الخلفية شفافة فلا شريط أبيض، وإن فشل الملء تنطوي
+        // الحاوية وتُعاد المحاولة بعد دقيقة من AdsManager.
+        container.removeAllViews();
+        container.setVisibility(View.VISIBLE);
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
-                detachPreload(preloaded[0]);
-                container.removeAllViews();
-                container.addView(preloaded[0], new ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 100)));
-                preloaded[0].setAlpha(1f);
-                preloaded[0].setClickable(true);
                 container.setVisibility(View.VISIBLE);
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
+                container.removeAllViews();
                 container.setVisibility(View.GONE);
                 if (result != null) result.onFailed(reason);
             }
         };
         WebView web = createWebView(activity, diag, wrapped, null, false);
-        preloaded[0] = web;
-        attachPreload(activity, web,
-                activity.getResources().getDisplayMetrics().widthPixels, dp(activity, 100));
+        web.setAlpha(1f);
+        web.setClickable(true);
+        container.addView(web, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 100)));
         if (diag != null) diag.onDiag("Adsterra banner loading 320x50+social");
         web.loadUrl(AdsConfig.ADSTERRA_BANNER_URL);
         return true;
     }
-
-    private static final WebView[] preloaded = new WebView[1];
 
     /** إرفاق خفي في نافذة النشاط حتى يرسم ويُفحص دون أن يراه اللاعب. */
     private static void attachPreload(Activity activity, WebView web, int w, int h) {
@@ -123,6 +135,8 @@ final class AdsterraAds {
         // الآن تحميل مسبق خفي 300x250، وإن تحققت البكسلات فقط
         // يفتح حوار بطاقة بحجم الإعلان مع إغلاق واضح، وإن فرغ
         // لا يفتح شيء أبداً.
+        interstitialVisible = false;
+        explicitTapAt = 0;
         final WebView[] holder = new WebView[1];
         ResultListener wrapped = new ResultListener() {
             @Override public void onVerified() {
@@ -171,17 +185,45 @@ final class AdsterraAds {
         root.setBackground(card);
         int pad = dp(activity, 12);
         root.setPadding(pad, pad, pad, pad);
+        // صف علوي: مؤقت عدّ تنازلي + زر X واضح للإلغاء فوراً.
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView countdown = new TextView(activity);
+        countdown.setTextSize(15);
+        countdown.setTextColor(Color.DKGRAY);
+        header.addView(countdown, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button close = new Button(activity);
-        close.setText("إغلاق الإعلان ✕");
+        close.setText("✕");
+        close.setTextSize(18);
+        close.setContentDescription("إغلاق الإعلان");
         close.setOnClickListener(v -> dialog.dismiss());
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        closeParams.gravity = Gravity.END;
-        root.addView(close, closeParams);
+        header.addView(close, new LinearLayout.LayoutParams(
+                dp(activity, 52), dp(activity, 48)));
+        root.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(web, new LinearLayout.LayoutParams(
                 dp(activity, 300), dp(activity, 250)));
+        final int[] remaining = {INTERSTITIAL_COUNTDOWN_S};
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (!dialog.isShowing()) return;
+            countdown.setText("إعلان — يُغلق بعد " + remaining[0] + " ث");
+            if (remaining[0] <= 0) { dialog.dismiss(); return; }
+            remaining[0]--;
+            countdown.postDelayed(tick[0], 1_000);
+        };
+        dialog.setOnShowListener(d -> {
+            interstitialVisible = true;
+            explicitTapAt = 0;
+            tick[0].run();
+        });
         dialog.setContentView(root);
         dialog.setOnDismissListener(d -> {
+            interstitialVisible = false;
+            explicitTapAt = 0;
             web.stopLoading();
             web.destroy();
         });
@@ -235,13 +277,23 @@ final class AdsterraAds {
         // يُسمح إلا بنقرة صريحة، وأي إعادة توجيه تلقائية أو
         // نافذة منبثقة من صفحة الإعلان تُحجب ولا تدخل موقع
         // المعلن طوالي كما اشتكى المستخدم (2026-12-15).
-        final long[] lastTouchAt = {0L};
         if (interstitial) {
             web.setOnTouchListener((v, event) -> {
+                // لا تسجيل قبل ظهور الحوار: لمسات اللعب أثناء
+                // التحميل الخفي ليست نقرة على الإعلان.
+                if (!interstitialVisible) return false;
                 int action = event.getActionMasked();
-                if (action == MotionEvent.ACTION_DOWN
-                        || action == MotionEvent.ACTION_UP)
-                    lastTouchAt[0] = System.currentTimeMillis();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    touchDownAt = System.currentTimeMillis();
+                    touchDownX = event.getX();
+                    touchDownY = event.getY();
+                } else if (action == MotionEvent.ACTION_UP) {
+                    long dt = System.currentTimeMillis() - touchDownAt;
+                    float dx = event.getX() - touchDownX;
+                    float dy = event.getY() - touchDownY;
+                    if (dt < 600 && dx * dx + dy * dy < dp(activity, 24) * dp(activity, 24))
+                        explicitTapAt = System.currentTimeMillis();
+                }
                 return false;
             });
         }
@@ -252,8 +304,7 @@ final class AdsterraAds {
             }
             @Override public boolean onCreateWindow(WebView view, boolean isDialog,
                                                     boolean isUserGesture, Message resultMsg) {
-                if (interstitial && !isUserGesture
-                        && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                if (interstitial && !consumeExplicitTap()) {
                     Log.w(TAG, "Adsterra interstitial blocked auto popup");
                     if (diag != null) diag.onDiag(
                             "Adsterra interstitial blocked auto popup (no tap)");
@@ -263,8 +314,7 @@ final class AdsterraAds {
                 temp.setWebViewClient(new WebViewClient() {
                     @Override public boolean shouldOverrideUrlLoading(
                             WebView v, WebResourceRequest request) {
-                        if (interstitial && !request.hasGesture()
-                                && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                        if (interstitial && !consumeExplicitTap()) {
                             if (diag != null) diag.onDiag(
                                     "Adsterra interstitial blocked auto redirect: "
                                             + request.getUrl().getHost());
@@ -328,7 +378,7 @@ final class AdsterraAds {
                 double ratio = sampled == 0 ? 0 : (double) colored / sampled;
                 if (diag != null) diag.onDiag(
                         "Adsterra visible pixels=" + Math.round(ratio * 100) + "%");
-                double need = interstitial ? 0.015 : 0.04;
+                double need = interstitial ? 0.015 : 0.02;
                 if (ratio >= need) { verify(); return true; }
                 return false;
             }
@@ -346,11 +396,11 @@ final class AdsterraAds {
                                 diag.onDiag("Adsterra iframes=" + iframes
                                         + (httpError != null
                                                 ? " httpError=" + httpError : ""));
-                            if (iframes > 0 && verifyPixels(view)) return;
+                            if (verifyPixels(view)) return;
                             if (!last) return;
                             if (httpError != null) fail(httpError);
                             else if (iframes == 0)
-                                fail("no ad iframe in 12s: Adsterra returned no fill for this request/region");
+                                fail("no ad iframe in 18s: Adsterra returned no fill for this request/region");
                             else fail("ad iframe empty: no fill for this request/region");
                         });
             }
@@ -423,8 +473,7 @@ final class AdsterraAds {
                 // (إيماءة تنقل أو لمسة حديثة على الإعلان نفسه).
                 // إعادة التوجيه التلقائية تُحجب ويبقى الإعلان
                 // معروضاً داخل الحوار فقط.
-                if (interstitial && !request.hasGesture()
-                        && System.currentTimeMillis() - lastTouchAt[0] > 3_000) {
+                if (interstitial && !consumeExplicitTap()) {
                     Log.w(TAG, "Adsterra interstitial blocked auto redirect: " + host);
                     if (diag != null) diag.onDiag(
                             "Adsterra interstitial blocked auto redirect: " + host);

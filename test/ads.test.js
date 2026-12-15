@@ -83,7 +83,7 @@ test('v3.2.3: root-cause fix for no ad iframe on the phone', () => {
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
   assert.match(adsterra, /replace\("; wv", ""\)/);
   assert.match(adsterra, /setUserAgentString\(ua\)/);
-  assert.match(adsterra, /FAIL_AT_MS = 12_000/);
+  assert.match(adsterra, /FAIL_AT_MS = 18_000/);
   assert.match(adsterra, /pageLoadedOnce/);
   assert.match(adsterra, /LAYER_TYPE_SOFTWARE/);
   assert.match(adsterra, /no fill for this request\/region/);
@@ -125,12 +125,12 @@ test('v3.2.6: interstitial shows ad only, no auto entry to advertiser site', () 
   // لا نوافذ JS تلقائية في البيني، والبانر كما هو
   assert.match(adsterra, /setJavaScriptCanOpenWindowsAutomatically\(!interstitial\)/);
   // التنقل الخارجي بنقرة صريحة فقط: إيماءة أو لمسة حديثة
-  assert.match(adsterra, /lastTouchAt/);
+  assert.match(adsterra, /explicitTapAt/);
   assert.match(adsterra, /MotionEvent\.ACTION_DOWN/);
-  assert.match(adsterra, /!request\.hasGesture\(\)/);
+  assert.match(adsterra, /consumeExplicitTap\(\)/);
   assert.match(adsterra, /blocked auto redirect/);
   assert.match(adsterra, /blocked auto popup/);
-  assert.match(adsterra, /!isUserGesture/);
+  assert.doesNotMatch(adsterra, /lastTouchAt/);
 });
 
 test('v3.2.8: photo by name fallback kept, ad pages back to v3.2.6 (iframe + social)', () => {
@@ -147,7 +147,7 @@ test('v3.2.8: photo by name fallback kept, ad pages back to v3.2.6 (iframe + soc
   for (const page of ['public/ad-banner.html', 'public/ad-interstitial.html'])
     assert.match(read(page), /bauval\.org\/14\/06a431be6580740ef4e1838a75c60cb0/, page);
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
-  assert.match(adsterra, /iframes > 0 && verifyPixels\(view\)/);
+  assert.match(adsterra, /if \(verifyPixels\(view\)\) return;/);
   // حجب التوجيه التلقائي من v3.2.6 يبقى
   assert.match(adsterra, /blocked auto redirect/);
 });
@@ -165,9 +165,26 @@ test('v3.2.9: ads exactly as v3.2.5 (pages, sizes, verification), photo + redire
   assert.match(inter, /'width' : 300/);
   assert.match(inter, /height:250px/);
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
-  assert.match(adsterra, /iframes > 0 && verifyPixels\(view\)/);
+  assert.match(adsterra, /if \(verifyPixels\(view\)\) return;/);
   assert.match(adsterra, /setJavaScriptCanOpenWindowsAutomatically\(!interstitial\)/);
   assert.match(adsterra, /blocked auto redirect/);
   assert.match(read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java'),
     /optString\("name"/);
+});
+
+test('v3.2.10: no auto entry ever, countdown + X, banner visible while loading', () => {
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  // اللمسة لا تُحسب إلا والحوار ظاهر: لمسات اللعب أثناء التحميل
+  // الخفي كانت تمرّر التوجيه التلقائي رغم حجب v3.2.6
+  assert.match(adsterra, /interstitialVisible/);
+  assert.match(adsterra, /if \(!interstitialVisible\) return false;/);
+  assert.match(adsterra, /consumeExplicitTap/);
+  assert.doesNotMatch(adsterra, /lastTouchAt|hasGesture\(\)|isUserGesture\s*&&/);
+  // مؤقت عدّ تنازلي وزر X واضح في حوار البيني
+  assert.match(adsterra, /INTERSTITIAL_COUNTDOWN_S = 8/);
+  assert.match(adsterra, /يُغلق بعد/);
+  assert.match(adsterra, /close\.setText\("✕"\)/);
+  // البانر ظاهر في حاويته أثناء التحميل لا تحميل خفي alpha=0
+  assert.match(adsterra, /container\.addView\(web/);
+  assert.doesNotMatch(adsterra, /preloaded/);
 });
