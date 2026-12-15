@@ -239,8 +239,7 @@
                                 android:textColor="@color/red_dark"
                                 android:textFontWeight="900" android:textSize="17sp"
                                 android:textStyle="bold" app:backgroundTint="@color/white"
-                                app:cornerRadius="17dp" app:insetBottom="0dp"
-                                app:insetTop="0dp" app:strokeColor="@color/line"
+                                app:cornerRadius="17dp" app:strokeColor="@color/line"
                                 app:strokeWidth="2dp"/>
                         </LinearLayout>
                         <com.google.android.material.button.MaterialButton
