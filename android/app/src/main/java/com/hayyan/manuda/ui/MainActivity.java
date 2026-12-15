@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.widget.TextViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.hayyan.manuda.R;
@@ -407,8 +408,11 @@ public final class MainActivity extends AppCompatActivity {
         setSizeDp(findViewById(R.id.startButton), playWDp, -1, density);
         setSizeDp(findViewById(R.id.aboutButton), playWDp, -1, density);
         ((TextView) findViewById(R.id.startLead)).setTextSize(heightDp <= 700 ? 15.5f : 17);
-        // عنوان الموقع: أكبر في شاشة البداية (2.7rem) وأصغر بعدها (2.15rem)
-        ((TextView) findViewById(R.id.titleText)).setTextSize(titleSp);
+        // عنوان الموقع سطر واحد دائماً: أكبر في البداية وأصغر بعدها،
+        // ويتقلص تلقائياً بدل الانكسار على سطرين في الشاشات الضيقة
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                (TextView) findViewById(R.id.titleText),
+                26, Math.round(titleSp), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         questionBox.setVisibility(question ? View.VISIBLE : View.GONE);
         speechWrap.setVisibility(question ? View.GONE : View.VISIBLE);
         // فقاعة البداية بلا هوامش ووسط الجنّي؛ في الإعلان/غلبتني هوامش 6/10

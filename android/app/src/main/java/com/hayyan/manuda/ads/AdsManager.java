@@ -2,6 +2,11 @@ package com.hayyan.manuda.ads;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.Gravity;
+import android.widget.TextView;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -171,6 +176,7 @@ public final class AdsManager {
                     }
                     @Override public void onFailed(String reason) {
                         adsterraBannerShown = false;
+                        showHouseBanner();
                         Log.e(TAG, "Adsterra banner failed: " + reason);
                         saveAdsterraDiag("Adsterra banner failed: " + reason);
                         if (destroyed || activity.isFinishing()) return;
@@ -191,6 +197,30 @@ public final class AdsManager {
         } else {
             saveAdsterraDiag("Adsterra banner could not be shown");
         }
+    }
+
+    // عند فراغ شبكتي الإعلان (لا ملء) لا يبقى الشريط أبيض فارغاً:
+    // إعلان بوصلة مرئي، مع بقاء إعادة محاولة Adsterra كل دقيقة.
+    private void showHouseBanner() {
+        if (destroyed || bannerContainer == null || bannerLoaded) return;
+        TextView house = new TextView(activity);
+        house.setText("أكاديمية بوصلة للذكاء الاصطناعي — وجّه فكرتك نحو المستقبل  •  boslaacademy.com");
+        house.setTextColor(Color.WHITE);
+        house.setBackgroundColor(Color.parseColor("#101D35"));
+        house.setGravity(Gravity.CENTER);
+        house.setTextSize(13);
+        house.setPadding(16, 0, 16, 0);
+        house.setOnClickListener(v -> {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://boslaacademy.com")));
+            } catch (Exception ignored) {}
+        });
+        bannerContainer.removeAllViews();
+        bannerContainer.addView(house, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        saveAdsterraDiag("house banner shown (networks blank), retrying Adsterra");
     }
 
     private void preloadInterstitial() {
