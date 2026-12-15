@@ -151,3 +151,23 @@ test('v3.2.8: photo by name fallback kept, ad pages back to v3.2.6 (iframe + soc
   // حجب التوجيه التلقائي من v3.2.6 يبقى
   assert.match(adsterra, /blocked auto redirect/);
 });
+
+test('v3.2.9: ads exactly as v3.2.5 (pages, sizes, verification), photo + redirect block kept', () => {
+  // مقارنة حرفية مع كوميت v3.2.5 (d0ed658): صفحتا الإعلان وAdsConfig
+  // وAdsManager والتخطيط مطابقة، وAdsterraAds يختلف فقط بحجب
+  // التوجيه التلقائي البيني من v3.2.6؛ البانر لم يُمس إطلاقاً
+  const banner = read('public/ad-banner.html');
+  assert.match(banner, /'height' : 50/);
+  assert.match(banner, /'width' : 320/);
+  assert.match(banner, /height:100px/);
+  const inter = read('public/ad-interstitial.html');
+  assert.match(inter, /'height' : 250/);
+  assert.match(inter, /'width' : 300/);
+  assert.match(inter, /height:250px/);
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  assert.match(adsterra, /iframes > 0 && verifyPixels\(view\)/);
+  assert.match(adsterra, /setJavaScriptCanOpenWindowsAutomatically\(!interstitial\)/);
+  assert.match(adsterra, /blocked auto redirect/);
+  assert.match(read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java'),
+    /optString\("name"/);
+});
