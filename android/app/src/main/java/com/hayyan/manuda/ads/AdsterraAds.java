@@ -43,9 +43,9 @@ import android.widget.LinearLayout;
  */
 final class AdsterraAds {
     private static final String TAG = "ManuDaAds";
-    private static final long[] CHECK_AT_MS = {4_000, 9_000, 15_000};
-    private static final long RELOAD_AT_MS = 9_000;
-    private static final long FAIL_AT_MS = 20_000;
+    private static final long[] CHECK_AT_MS = {3_000, 6_000, 10_000};
+    private static final long RELOAD_AT_MS = 6_000;
+    private static final long FAIL_AT_MS = 12_000;
 
     interface DiagListener {
         void onDiag(String message);
@@ -197,6 +197,7 @@ final class AdsterraAds {
             private boolean settled;
             private String httpError;
             private boolean reloaded;
+            private boolean pageLoadedOnce;
 
             private void fail(String reason) {
                 if (settled) return;
@@ -260,18 +261,28 @@ final class AdsterraAds {
                             if (!last) return;
                             if (httpError != null) fail(httpError);
                             else if (iframes == 0)
-                                fail("no ad iframe in 20s (no fill for this request)");
-                            else fail("ad iframe blank: no visible ad content");
+                                fail("no ad iframe in 12s: Adsterra returned no fill for this request/region");
+                            else {
+                                // إطار موجود والبكسلات غير حاسمة: لا
+                                // نحذف إعلاناً قد يكون ظاهراً، ونبقيه.
+                                settled = true;
+                                if (diag != null) diag.onDiag(
+                                        "Adsterra iframe present, kept visible (pixel check inconclusive)");
+                                if (result != null) result.onVerified();
+                            }
                         });
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "Adsterra page finished: " + url);
+                if (pageLoadedOnce) return;
+                pageLoadedOnce = true;
                 if (diag != null) diag.onDiag("Adsterra page loaded, verifying ad");
+                // مهلة واحدة من أول تحميل: جدولة الفحوص عند كل
+                // onPageFinished كانت تصفّر مهلة الفشل بعد إعادة
+                // التحميل فيبقى «verifying ad» معلّقاً بلا نتيجة.
                 for (long at : CHECK_AT_MS)
                     view.postDelayed(() -> check(view, false), at);
-                // إعادة تحميل واحدة إن لم يُبنَ إطار: طلب جديد قد
-                // يمتلئ حيث فرغ الأول، بدل فشل نهائي من محاولة.
                 view.postDelayed(() -> {
                     if (settled || reloaded) return;
                     view.evaluateJavascript(
@@ -312,7 +323,9 @@ final class AdsterraAds {
                 String msg = "Adsterra load error " + error.getErrorCode()
                         + " " + error.getDescription() + " " + request.getUrl();
                 Log.e(TAG, msg);
-                if (diag != null && request.isForMainFrame()) diag.onDiag(msg);
+                if (diag != null && (request.isForMainFrame()
+                        || String.valueOf(request.getUrl()).contains("bauval.org")))
+                    diag.onDiag(msg);
                 if (request.isForMainFrame()) fail(msg);
             }
 
@@ -330,6 +343,9 @@ final class AdsterraAds {
             }
         });
         web.setBackgroundColor(Color.TRANSPARENT);
+        // فحص البكسلات يرسم WebView في Bitmap: مع التسريع العتادي
+        // قد يخرج الرسم فارغاً رغم ظهور الإعلان فيُحذف ظلماً.
+        web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         return web;
     }
 

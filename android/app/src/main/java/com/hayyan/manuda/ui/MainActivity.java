@@ -105,6 +105,14 @@ public final class MainActivity extends AppCompatActivity {
         // targetSdk 35 يفرض edge-to-edge: بلا حشوة شريط التنقل ينزلق
         // البانر تحته فلا يظهر منه إلا شريط أبيض كما في لقطات المستخدم.
         // الحاوية ترتفع بمقدار الشريط فيجلس البانر فوقه مباشرة مرئياً.
+        // مساحة بسيطة من الأعلى للتناسق: حشوة شريط الحالة فوق
+        // حشوة التخطيط حتى لا يلتصق العنوان بأعلى الشاشة.
+        View rootView = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            v.setPadding(0, top, 0, 0);
+            return insets;
+        });
         View bannerBox = findViewById(R.id.bannerContainer);
         float density0 = getResources().getDisplayMetrics().density;
         ViewCompat.setOnApplyWindowInsetsListener(bannerBox, (v, insets) -> {

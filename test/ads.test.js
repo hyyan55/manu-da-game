@@ -83,7 +83,10 @@ test('v3.2.3: root-cause fix for no ad iframe on the phone', () => {
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
   assert.match(adsterra, /replace\("; wv", ""\)/);
   assert.match(adsterra, /setUserAgentString\(ua\)/);
-  assert.match(adsterra, /FAIL_AT_MS = 20_000/);
+  assert.match(adsterra, /FAIL_AT_MS = 12_000/);
+  assert.match(adsterra, /pageLoadedOnce/);
+  assert.match(adsterra, /LAYER_TYPE_SOFTWARE/);
+  assert.match(adsterra, /no fill for this request\/region/);
   assert.match(adsterra, /reloading once/);
   assert.match(adsterra, /onCreateWindow/);
   assert.match(adsterra, /setSupportMultipleWindows\(true\)/);

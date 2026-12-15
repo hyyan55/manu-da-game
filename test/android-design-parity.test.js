@@ -28,10 +28,10 @@ test('نصوص الموقع حرفياً في التطبيق', () => {
   ]) assert.ok(main.includes(text), `نص مفقود: ${text}`);
 });
 
-test('مساحة علوية متناسقة 18dp كما في الموقع في الشاشتين', () => {
+test('مساحة علوية بسيطة 30dp للتناسق بطلب المستخدم في الشاشتين', () => {
   assert.match(css, /padding: max\(18px/);
-  assert.ok(main.includes('android:paddingTop="18dp"'));
-  assert.ok(about.includes('android:paddingTop="18dp"'));
+  assert.ok(main.includes('android:paddingTop="30dp"'));
+  assert.ok(about.includes('android:paddingTop="30dp"'));
   assert.ok(!main.includes('paddingTop="36dp"') && !about.includes('paddingTop="44dp"'));
 });
 
