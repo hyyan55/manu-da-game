@@ -20,7 +20,7 @@ JAVA_HOME = os.path.expanduser("~/workspace/apk-tools/jdk-21.0.13.1+2")
 DEPS = "/tmp/manuda-deps4"
 BUILD = "/tmp/manuda-build"
 RELEASE = len(sys.argv) > 1 and sys.argv[1] == "release"
-VERSION_NAME = "3.2.7"
+VERSION_NAME = "3.2.8"
 VERSION_CODE = "23"
 NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", NS)

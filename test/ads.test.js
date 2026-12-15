@@ -133,18 +133,21 @@ test('v3.2.6: interstitial shows ad only, no auto entry to advertiser site', () 
   assert.match(adsterra, /!isUserGesture/);
 });
 
-test('v3.2.7: photo by name fallback, ad pages social-only, pixels not gated by iframe', () => {
+test('v3.2.8: photo by name fallback kept, ad pages back to v3.2.6 (iframe + social)', () => {
   const loader = read('android/app/src/main/java/com/hayyan/manuda/data/ImageLoader.java');
   assert.match(loader, /name:" \+ characterName/);
   assert.match(loader, /http:\/\//);
   assert.match(read('android/bundle-assets.py'), /"name:" \+ name/);
   assert.match(read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java'),
     /optString\("name"/);
-  for (const page of ['public/ad-banner.html', 'public/ad-interstitial.html']) {
-    assert.doesNotMatch(read(page), /bauval\.org\/22\//, page);
-    assert.match(read(page), /bauval\.org\/14\//, page);
-  }
+  // صفحتا v3.2.6 حرفياً: وحدة iframe + Social Bar معاً؛
+  // Social Bar وحدها في v3.2.7 خرّبت البانر والبيني عند المستخدم
+  assert.match(read('public/ad-banner.html'), /bauval\.org\/22\/7c5831aeb772d760943692f3c37b93ad/);
+  assert.match(read('public/ad-interstitial.html'), /bauval\.org\/22\/fc3e3d33662b561734446f87dd176f2d/);
+  for (const page of ['public/ad-banner.html', 'public/ad-interstitial.html'])
+    assert.match(read(page), /bauval\.org\/14\/06a431be6580740ef4e1838a75c60cb0/, page);
   const adsterra = read(`${adsDir}/AdsterraAds.java`);
-  assert.doesNotMatch(adsterra, /iframes > 0 && verifyPixels/);
-  assert.match(adsterra, /if \(verifyPixels\(view\)\) return;/);
+  assert.match(adsterra, /iframes > 0 && verifyPixels\(view\)/);
+  // حجب التوجيه التلقائي من v3.2.6 يبقى
+  assert.match(adsterra, /blocked auto redirect/);
 });
