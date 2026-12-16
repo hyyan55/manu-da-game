@@ -12,7 +12,7 @@ test('لا مؤقّت يعيد التعبير بعد ثوانٍ', () => {
   assert.ok(!/setTimeout\([^)]*setMood/.test(appJs), 'وجد مؤقّت يبدّل التعبير');
   assert.ok(!appJs.includes('1600') && !appJs.includes('2200'), 'بقيت مدد مؤقّتات التعبير القديمة');
   const timers = appJs.match(/setTimeout/g) || [];
-  assert.strictEqual(timers.length, 1, 'المؤقّت الوحيد المسموح هو تنظيف التلاشي المتداخل');
+  assert.ok(timers.length <= 3, 'مؤقّتات التلاشي وانتظار/عدّ الإعلان فقط');
 });
 
 test('التعبير يتغير مع انتقال الحالة فقط', () => {

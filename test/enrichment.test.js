@@ -10,37 +10,32 @@ const { validateExtract, heuristicExtract } = require('../src/learn');
 const { FileStore } = require('../src/store');
 const { characters } = require('../src/seed-data');
 
-test('عدة أسئلة مميزة: المحرك يسأل الثاني إن لم يُعرف الأول ولا يكرر', () => {
+test('لا أسئلة مميزة مباشرة: المحرك لا يسألها ولو بقيت في البيانات', () => {
   const target = { slug: 'هدف', name: 'هدف', field: 'singer', male: true, alive: true,
     era: 'new', region: 'central', traits: ['modern'],
-    sig: 'هل لقب الشخصية «الأول»؟',
-    sigs: ['هل من الأعمال المشهورة للشخصية «عمل»؟', 'هل وُلدت الشخصية في كسلا؟'] };
+    sig: 'هل حسابها «tijani454»؟',
+    sigs: ['هل من الأعمال المشهورة للشخصية «عمل»؟'] };
   const others = Array.from({ length: 8 }, (_, i) => ({
     slug: 'آخر' + i, name: 'آخر' + i, field: 'singer', male: true, alive: true,
     era: 'new', region: 'central', traits: ['modern'], sig: null, sigs: [],
   }));
   const all = [target, ...others];
-  assert.strictEqual(characterSigs(target).length, 3);
-  assert.strictEqual(valueOf(target, 'sig:هدف#2'), true);
-  assert.strictEqual(valueOf(others[0], 'sig:هدف#2'), false);
+  assert.deepStrictEqual(characterSigs(target), []);
+  assert.strictEqual(valueOf(target, 'sig:هدف'), null);
   let state = { answers: [], confirmationFor: null, confirmationMatches: 0,
     pendingConfirmationFor: null, excludedSlugs: [] };
-  const askedSigs = [];
   for (let i = 0; i < 40; i++) {
     const step = engine.nextStep(all, state);
     if (step.type !== 'question') break;
-    if (step.question.id.startsWith('sig:')) askedSigs.push(step.question.id);
+    assert.ok(!step.question.id.startsWith('sig:'), step.question.id);
+    assert.ok(!/@|حساب/.test(step.question.text), step.question.text);
     state.pendingConfirmationFor = step.confirmation ? step.confirmationFor : null;
-    // اللاعب لا يعرف الأسئلة المميزة، ويعرف الباقي
-    const ans = step.question.id.startsWith('sig:') ? 'dont_know'
-      : valueOf(target, step.question.id) ? 'yes' : 'no';
+    const ans = valueOf(target, step.question.id) ? 'yes' : 'no';
     state = engine.applyAnswer(all, state, step.question.id, ans);
   }
-  assert.ok(askedSigs.length >= 2, 'سُئل أكثر من سؤال مميز: ' + askedSigs.join(','));
-  assert.strictEqual(new Set(askedSigs).size, askedSigs.length, 'لا تكرار');
 });
 
-test('استخراج غني: حقائق منظمة وعدة أسئلة مميزة بصيغة صارمة', () => {
+test('استخراج غني: حقائق منظمة وأسئلة مباشرة محذوفة بصيغة صارمة', () => {
   const v = validateExtract({
     field: 'singer', male: true, alive: true, era: 'new', region: 'east',
     traits: ['modern', 'social', 'صفة_وهمية', 'hilal'],
@@ -55,15 +50,15 @@ test('استخراج غني: حقائق منظمة وعدة أسئلة مميز�
   assert.strictEqual(v.facts.nickname, 'سولجا');
   assert.strictEqual(v.facts.birthYear, 1995);
   assert.strictEqual(v.facts.evil, undefined);
-  assert.strictEqual(v.sigs.length, 2);
-  assert.strictEqual(v.sig, v.sigs[0]);
+  assert.deepStrictEqual(v.sigs, []);
+  assert.strictEqual(v.sig, null);
 
   const h = heuristicExtract('رابر سوداني يلقب بـسولجا، ولد في الخرطوم، اشتهر بأغنية «الليل» عبر السوشيال ميديا وحفلات الأعراس.');
   assert.strictEqual(h.facts.nickname, 'سولجا');
   assert.ok(h.facts.birthPlace.includes('الخرطوم'));
-  assert.ok(h.traits.includes('born_khartoum'));
+  assert.ok(!h.traits.includes('born_khartoum'), 'مدينة ميلاد مباشرة لا تُسأل');
   assert.ok(h.traits.includes('wedding_singer'));
-  assert.ok(h.sigs.length >= 1);
+  assert.deepStrictEqual(h.sigs, []);
 });
 
 test('دمج بذرة آمن: تحديث لا يمسح اختيار صورة المشرف ولا حالة الشخصية', async () => {
@@ -86,17 +81,17 @@ test('دمج بذرة آمن: تحديث لا يمسح اختيار صورة ا�
   assert.strictEqual(c.photoSelected, true);
   assert.deepStrictEqual(c.traits, ['modern', 'social', 'award_winner']);
   assert.strictEqual(c.facts.nickname, 'لقب');
-  assert.strictEqual(c.sigs.length, 1);
+  assert.deepStrictEqual(c.sigs, []);
 });
 
-test('بذرة غنية: متوسط صفات وأسئلة مميزة أعلى من الأساس', () => {
+test('بذرة غنية: متوسط صفات أعلى من الأساس وبلا أسئلة مباشرة', () => {
   const avg = (a) => a.reduce((s, x) => s + x, 0) / a.length;
   const avgTraits = avg(characters.map((c) => c.traits.length));
   const avgSigs = avg(characters.map((c) => characterSigs(c).length));
   const withFacts = characters.filter((c) => Object.keys(c.facts || {}).length).length;
   console.log(`متوسط الصفات=${avgTraits.toFixed(2)} متوسط الأسئلة المميزة=${avgSigs.toFixed(2)} بحقائق=${withFacts}/${characters.length}`);
   assert.ok(avgTraits > 7.08, 'أغنى من أساس 7.08');
-  assert.ok(avgSigs > 1, 'أكثر من سؤال مميز واحد في المتوسط');
+  assert.strictEqual(avgSigs, 0, 'صفر أسئلة مميزة مباشرة');
   assert.ok(withFacts >= 60, 'حقائق موثقة لأغلب الشخصيات');
   for (const c of characters) {
     for (const q of characterSigs(c)) assert.ok(q.length <= 100, c.name + ': ' + q);
@@ -106,6 +101,6 @@ test('بذرة غنية: متوسط صفات وأسئلة مميزة أعلى م
 test('الأدمن يعرض الحقائق والأسئلة مقروءة وبلا JSON', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.html'), 'utf8');
   assert.ok(html.includes('facts-grid'));
-  assert.ok(html.includes('أسئلة مميزة'));
+  assert.ok(!html.includes('أسئلة مميزة'), 'لا أسئلة مباشرة في الأدمن');
   assert.ok(!html.includes('تعديل متقدم'));
 });

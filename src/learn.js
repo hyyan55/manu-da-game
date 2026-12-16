@@ -6,7 +6,7 @@ const { normalizeName } = require('./normalize');
 const { slugify } = require('./seed-data');
 const { cleanSources, collectPhotoCandidates, dedupeSources } = require('./sources');
 const { normalizePhotoChoice } = require('./photo-choice');
-const { genderizeText } = require('./gender');
+const { sanitizeTraits } = require('./question-policy');
 
 const ERAS = ['old', 'mid', 'new'];
 const REGIONS = ['north', 'central', 'east', 'west', 'south', 'unknown'];
@@ -39,7 +39,6 @@ function heuristicExtract(text) {
     oud: ['عود'], hilal: ['هلال'], merrikh: ['مريخ'], poet: ['شاعر'],
     novelist: ['رواية', 'روائي'], president: ['رئيس الجمهورية', 'رئيس الدولة'],
     pm: ['رئيس الوزراء'], minister: ['وزير'], military: ['عسكري', 'جيش'],
-    rsf: ['الدعم السريع'],
     comedian: ['كوميدي'], journalist: ['صحفي'], sufi: ['صوفي'],
     doctor: ['طبيب'], businessman: ['رجل أعمال'], professor: ['أستاذ جامعي', 'بروفيسور'],
     nickname: ['لقبه', 'لقبها', 'الشهير بـ', 'المعروف بـ', 'المعروفة بـ', 'يلقب', 'يُلقب'],
@@ -49,16 +48,6 @@ function heuristicExtract(text) {
     university_graduate: ['جامعة الخرطوم', 'تخرج في جامعة', 'حصل على البكالوريوس', 'درجة الدكتوراه'],
     former_teacher: ['عمل مدرساً', 'عملت مدرسة'],
     lived_exile: ['المنفى', 'منفاه'],
-    born_khartoum: ['ولد في الخرطوم', 'وُلد في الخرطوم', 'ولدت في الخرطوم'],
-    born_omdurman: ['ولد في أم درمان', 'وُلد في أم درمان', 'ولدت في أم درمان'],
-    born_wad_madani: ['ولد في ود مدني', 'وُلد في ود مدني', 'ولدت في ود مدني'],
-    born_kassala: ['ولد في كسلا', 'وُلد في كسلا', 'ولدت في كسلا'],
-    born_port_sudan: ['ولد في بورتسودان', 'وُلد في بورتسودان'],
-    born_atbara: ['ولد في عطبرة', 'وُلد في عطبرة'],
-    born_shendi: ['ولد في شندي', 'وُلد في شندي'],
-    born_elobeid: ['ولد في الأبيض', 'وُلد في الأبيض'],
-    born_nyala: ['ولد في نيالا', 'وُلد في نيالا'],
-    born_dongola: ['ولد في دنقلا', 'وُلد في دنقلا'],
     prison: ['سجن', 'اعتقل', 'اعتُقل'],
     diaspora: ['هاجر', 'المهجر', 'اغترب'],
     theatre: ['المسرح', 'مسرحية'], radio: ['الإذاعة'], tv: ['التلفزيون', 'قناة'],
@@ -128,15 +117,9 @@ function heuristicExtract(text) {
   if (works.length) facts.famousWorks = [...new Set(works)].slice(0, 5);
   const aff = t.match(/(?:نادي|حزب|الطريقة|فرقة)\s+([^،.\n]{2,40})/);
   if (aff) facts.affiliation = aff[0].trim().replace(/\s+/g, ' ');
-  const sigs = [];
-  for (const w of (facts.famousWorks || []).slice(0, 2)) {
-    const q = `هل من الأعمال المشهورة للشخصية «${w}»؟`;
-    if (q.length <= 90) sigs.push(q);
-  }
-  if (facts.nickname && facts.nickname.length <= 30)
-    sigs.push(`هل لقب الشخصية «${facts.nickname}»؟`);
+  // لا أسئلة مميزة مباشرة أبداً (سياسة question-policy)
   return { field, male: !female, alive: !dead, era: 'new', region: 'unknown',
-    traits, sig: sigs[0] || null, sigs, facts };
+    traits, sig: null, sigs: [], facts };
 }
 
 // تحقق صارم من مخرجات الاستخراج أياً كان مصدرها
@@ -145,14 +128,10 @@ function validateExtract(raw) {
   if (!FIELDS[raw.field]) return null;
   // صفة لا تصلح لمجال الشخصية تُحذف (عود لسياسي مثلاً) أياً كان مصدر الاستخراج
   const traits = Array.isArray(raw.traits)
-    ? [...new Set(raw.traits.filter((t) => TRAITS[t] &&
-        (!TRAITS[t][1] || TRAITS[t][1].includes(raw.field))))].slice(0, 28) : [];
-  // عدة أسئلة مميزة صارمة: قصيرة، سؤال بنعم/لا، بلا تكرار
-  const cleanSig = (q) => typeof q === 'string' && q.trim().length >= 8 &&
-    q.trim().length <= 90 && q.includes('؟') ? q.trim() : null;
-  const sigs = [...new Set([...(Array.isArray(raw.sigs) ? raw.sigs : []), raw.sig]
-    .map(cleanSig).filter(Boolean)
-    .map((q) => genderizeText(q, raw.male !== false)))].slice(0, 4);
+    ? sanitizeTraits([...new Set(raw.traits.filter((t) => TRAITS[t] &&
+        (!TRAITS[t][1] || TRAITS[t][1].includes(raw.field))))]).slice(0, 28) : [];
+  // أي سؤال مميز قادم من الاستخراج يُحذف: لا معلومات مباشرة في الأسئلة
+  const sigs = [];
   // حقائق منظمة بمفاتيح معروفة فقط وقيم مقصوصة
   const FACT_KEYS = ['nickname', 'birthPlace', 'city', 'affiliation', 'role',
     'famousWorks', 'awards', 'distinctive', 'occupation', 'notableWorks', 'teams',
@@ -182,8 +161,8 @@ function validateExtract(raw) {
     era: ERAS.includes(raw.era) ? raw.era : 'new',
     region: REGIONS.includes(raw.region) ? raw.region : 'unknown',
     traits: withCombo,
-    sig: sigs[0] || null,
-    sigs,
+    sig: null,
+    sigs: [],
     facts,
   };
 }
@@ -195,9 +174,9 @@ function nameVariants(character) {
   variants.add(full);
   const tokens = full.split(' ');
   if (tokens.length >= 3) variants.add(tokens.slice(0, -1).join(' '));
-  const quoted = String(character.sig || '').match(/«([^»]+)»/g) || [];
-  for (const q of quoted) {
-    const alias = normalizeName(q.slice(1, -1));
+  const nick = character.facts && character.facts.nickname;
+  if (nick) {
+    const alias = normalizeName(nick);
     if (alias && alias.split(' ').length <= 3) variants.add(alias);
   }
   return variants;
@@ -261,22 +240,11 @@ async function learnCharacter({ store, wiki, gemini }, rawName) {
     // صفات القواعد النصية تكمّل Gemini ولا تناقض مجاله (validateExtract يفلتر بالمجال)
     const extra = validateExtract({ ...heuristic, field: extracted.field });
     extracted.traits = [...new Set([...extracted.traits, ...(extra?.traits || [])])].slice(0, 28);
-    extracted.sigs = [...new Set([...extracted.sigs, ...(extra?.sigs || [])])].slice(0, 4);
     extracted.facts = { ...(extra?.facts || {}), ...extracted.facts };
   }
   // حقائق ويكيداتا الموثقة وأسئلة مميزة مولدة منها
   extracted.facts = { ...extracted.facts, ...(found.facts || {}) };
-  const factSigs = [];
-  for (const w of (extracted.facts.notableWorks || []).slice(0, 2)) {
-    const q = `هل من الأعمال المشهورة للشخصية «${w}»؟`;
-    if (q.length <= 90) factSigs.push(q);
-  }
-  if (extracted.facts.birthPlace && /[\u0600-\u06FF]/.test(extracted.facts.birthPlace)) {
-    const q = `هل وُلدت الشخصية في ${extracted.facts.birthPlace}؟`;
-    if (q.length <= 90) factSigs.push(q);
-  }
-  extracted.sigs = [...new Set([...(found.sigs || []), ...extracted.sigs, ...factSigs])].slice(0, 4);
-  extracted.sig = extracted.sigs[0] || extracted.sig;
+  extracted.sigs = []; extracted.sig = null;
 
   const character = await store.insertCharacter({
     slug: slugify(correctName) + '-' + Date.now().toString(36),
@@ -342,7 +310,7 @@ async function refreshPendingCharacter({ store, wiki }, character) {
     // إغناء البطاقة الفقيرة معلوماتياً من بحث موثق: اتحاد فقط، لا حذف ولا تبديل اختيار
     let richPatch = {};
     const sparse = (character.traits || []).length < 8 ||
-      !(character.sigs || []).length || !Object.keys(character.facts || {}).length;
+       !Object.keys(character.facts || {}).length;
     if (sparse && wiki) {
       const found = await wiki.lookup(alias || character.name).catch(() => null);
       if (found && found.sudanese === true) {
@@ -352,11 +320,8 @@ async function refreshPendingCharacter({ store, wiki }, character) {
         if (traits.length > (character.traits || []).length) richPatch.traits = traits;
         const facts = { ...(ext?.facts || {}), ...(found.facts || {}), ...(character.facts || {}) };
         if (JSON.stringify(facts) !== JSON.stringify(character.facts || {})) richPatch.facts = facts;
-        const sigs = [...new Set([...(character.sigs || []), ...(found.sigs || []),
-          ...(ext?.sigs || []), character.sig].filter(Boolean))].slice(0, 4);
-        if (JSON.stringify(sigs) !== JSON.stringify(character.sigs || [])) {
-          richPatch.sigs = sigs;
-          if (!character.sig && sigs[0]) richPatch.sig = sigs[0];
+        if ((character.sigs || []).length || character.sig) {
+          richPatch.sigs = []; richPatch.sig = null;
         }
       }
     }

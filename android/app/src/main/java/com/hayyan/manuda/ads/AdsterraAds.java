@@ -98,6 +98,7 @@ final class AdsterraAds {
                 WebView web = holder[0];
                 detachPreload(web);
                 web.setAlpha(1f);
+                web.setVisibility(View.VISIBLE);
                 web.setClickable(true);
                 web.setFocusable(true);
                 container.removeAllViews();
@@ -128,7 +129,11 @@ final class AdsterraAds {
         ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        // INVISIBLE لا alpha=0: الطبقة الشفافة المرئية كانت تغطي
+        // أسفل الشاشة وتبتلع لمسة «العب تاني» فلا يعمل الزر.
+        // غير المرئي لا يستقبل لمساً أصلاً، ويُرسم يدوياً للفحص.
         web.setAlpha(0f);
+        web.setVisibility(View.INVISIBLE);
         web.setClickable(false);
         web.setFocusable(false);
         decor.addView(web, lp);
@@ -140,7 +145,7 @@ final class AdsterraAds {
     }
 
     static boolean showInterstitial(Activity activity, DiagListener diag,
-                                    ResultListener result) {
+                                    ResultListener result, Runnable onClosed) {
         if (!AdsConfig.adsterraInterstitialConfigured()
                 || activity.isFinishing() || activity.isDestroyed()) return false;
         // لا حوار قبل إثبات المحتوى: كان الحوار بملء الشاشة
@@ -157,7 +162,7 @@ final class AdsterraAds {
                     detachPreload(holder[0]);
                     return;
                 }
-                showInterstitialCard(activity, holder[0]);
+                showInterstitialCard(activity, holder[0], onClosed);
                 if (result != null) result.onVerified();
             }
             @Override public void onFailed(String reason) {
@@ -178,9 +183,11 @@ final class AdsterraAds {
         return true;
     }
 
-    private static void showInterstitialCard(Activity activity, WebView web) {
+    private static void showInterstitialCard(Activity activity, WebView web,
+                                             Runnable onClosed) {
         detachPreload(web);
         web.setAlpha(1f);
+        web.setVisibility(View.VISIBLE);
         web.setClickable(true);
         Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -239,6 +246,8 @@ final class AdsterraAds {
             explicitTapAt = 0;
             web.stopLoading();
             web.destroy();
+            // بعد إغلاق الإعلان أو انتهاء مؤقته تبدأ الجولة الجديدة
+            if (onClosed != null) onClosed.run();
         });
         if (dialog.getWindow() != null) {
             dialog.getWindow().setLayout(ViewGroup.LayoutParams.WRAP_CONTENT,

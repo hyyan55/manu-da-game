@@ -378,13 +378,6 @@ function buildCard(c) {
       }
       item.appendChild(grid);
     }
-    const sigList = [...new Set([...(c.sigs || []), c.sig].filter(Boolean))];
-    if (sigList.length) {
-      item.appendChild(el('p', 'sig-line', 'أسئلة مميزة (' + sigList.length + '):'));
-      const ul = el('ul', 'sigs-list');
-      for (const q of sigList) ul.appendChild(el('li', null, q));
-      item.appendChild(ul);
-    }
     if (c.summary) {
       const summary = el('p', 'summary', c.summary);
       item.appendChild(summary);

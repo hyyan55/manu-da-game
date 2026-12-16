@@ -26,8 +26,17 @@ test('v3.2.3: Adsterra only — no Start.io, no house ad anywhere in app', () =>
 
 test('interstitial only after round end, never during questions', () => {
   const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
-  const calls = main.match(/ads\.roundFinished\(\)/g) || [];
-  assert.strictEqual(calls.length, 2);
+  const calls = main.match(/ads\.roundFinished\(this::startGame\)/g) || [];
+  assert.strictEqual(calls.length, 1); // «العب تاني» فقط: بيني ثم جولة جديدة
+  assert.match(main, /againButton\)\.setOnClickListener\(v -> guard\(this::playAgain/);
+  assert.match(main, /again2Button\)\.setOnClickListener\(v -> guard\(this::playAgain/);
+  const adsterra = read(`${adsDir}/AdsterraAds.java`);
+  assert.match(adsterra, /setVisibility\(View\.INVISIBLE\)/); // لا طبقة تبتلع لمسة الزر
+  assert.match(adsterra, /onClosed\.run\(\)/);
+  const web = read('public/app.js');
+  assert.match(web, /guard\(playAgain/);
+  assert.match(web, /ad-countdown/);
+  assert.match(web, /pointer-events:none/);
   const ads = read(`${adsDir}/AdsManager.java`);
   assert.match(ads, /INTERSTITIAL_MIN_INTERVAL_MS = 45_000/);
   assert.doesNotMatch(ads, /ads_enabled|setAdsEnabled/);

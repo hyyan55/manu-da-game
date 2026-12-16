@@ -14,7 +14,7 @@
 <link rel="preload" as="image" href="assets/char-happy.svg">
 <link rel="preload" as="image" href="assets/char-puzzled.svg">
 <link rel="preload" as="image" href="assets/char-angry.svg">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
@@ -86,11 +86,18 @@
       <button type="button" class="primary big" id="announce-modal-ok">موافق</button>
     </div>
   </div>
+  <div class="ad-modal" id="ad-modal" hidden role="dialog" aria-modal="true" aria-label="إعلان">
+    <div class="ad-card">
+      <div class="ad-head"><span id="ad-countdown"></span>
+        <button type="button" id="ad-close" aria-label="إغلاق الإعلان">✕</button></div>
+      <div class="ad-slot" id="ad-slot"></div>
+    </div>
+  </div>
   <div class="error" id="error" role="alert" hidden><span id="error-text"></span><button type="button" id="error-retry" hidden>إعادة المحاولة</button></div>
   <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
-<script src="network.js?v=30"></script>
+<script src="network.js?v=31"></script>
 <script src="session-client.js?v=8"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>

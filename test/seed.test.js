@@ -16,10 +16,25 @@ test('البذرة: 150+ شخصية، مجالات وصفات صالحة، رو�
     if (c.photoUrl) assert.match(c.photoUrl, /^(https:\/\/[^/]+\/.+|\/api\/photos\/[0-9a-f-]{36})$/, c.name);
   }
   const withPhoto = characters.filter((c) => c.photoUrl).length;
-  console.log(`شخصيات=${characters.length} بصورة=${withPhoto} افتراضية=${characters.length - withPhoto} بسؤال مميز=${characters.filter((c) => c.sig).length}`);
+  console.log(`شخصيات=${characters.length} بصورة=${withPhoto} افتراضية=${characters.length - withPhoto} بأسئلة مباشرة=${characters.filter((c) => c.sig || c.sigs.length).length}`);
 });
 
-test('كل مجموعة بصمات متطابقة يمكن فصلها بسؤال مميز', () => {
+test('لا معلومات مباشرة: صفر حسابات/ألقاب/أعمال في كل الأسئلة', () => {
+  const { isDirectQuestion, BANNED_TRAITS } = require('../src/question-policy');
+  for (const c of characters) {
+    assert.strictEqual(c.sig, null, c.name);
+    assert.deepStrictEqual(c.sigs, [], c.name);
+    for (const t of c.traits) assert.ok(!BANNED_TRAITS.has(t), c.name + ': ' + t);
+  }
+  for (const q of QUESTIONS) {
+    assert.ok(!/@|[A-Za-z]+_[A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9_.-]*\d/.test(q.text),
+      'معرّف حساب في سؤال: ' + q.text);
+    assert.ok(!q.text.includes('«'), 'اسم مقتبس في سؤال: ' + q.text);
+  }
+  assert.ok(isDirectQuestion('هل من نيالا وتقيم في بريطانيا وحسابها «tijani454»؟'));
+});
+
+test('مجموعات البصمات المتطابقة صغيرة وتُفصل بالرفض والمواصلة', () => {
   const groups = new Map();
   for (const c of characters) {
     const fp = QUESTIONS.map((q) => {
@@ -30,10 +45,7 @@ test('كل مجموعة بصمات متطابقة يمكن فصلها بسؤال
     groups.get(fp).push(c);
   }
   for (const g of groups.values()) {
-    if (g.length > 1) {
-      const withoutSig = g.filter((c) => !c.sig);
-      assert.ok(withoutSig.length <= 1,
-        'مجموعة لا يمكن فصلها: ' + g.map((c) => c.name).join(' | '));
-    }
+    assert.ok(g.length <= 3,
+      'مجموعة متطابقة كبيرة: ' + g.map((c) => c.name).join(' | '));
   }
 });

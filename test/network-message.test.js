@@ -52,7 +52,7 @@ test('اللعبة والأدمن والتطبيق يعرضون تنبيه ال�
   const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
   const bundle = read('android/bundle-assets.py');
 
-  assert.ok(index.includes('network.js?v=30') && index.includes('id="error-retry"'));
+  assert.ok(index.includes('network.js?v=31') && index.includes('id="error-retry"'));
   assert.ok(index.includes('إعادة المحاولة'));
   assert.ok(app.includes('NET.OFFLINE_MESSAGE') || app.includes('messageForError'));
   assert.ok(!app.includes("fail('حصلت مشكلة، جرّب تاني')"),

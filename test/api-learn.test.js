@@ -123,7 +123,7 @@ test('انحدار حميدتي: منع التكرار بالاسم بلا لق�
   const ex = heuristicExtract('محمد حمدان دقلو ولقبه حميدتي هو قائد قوات الدعم السريع، ويعود أصله إلى قبيلة الرزيقات');
   assert.strictEqual(ex.field, 'politics');
   assert.ok(!ex.traits.includes('oud'), 'يعود ليست عود: ' + ex.traits);
-  assert.ok(ex.traits.includes('rsf') && ex.traits.includes('nickname'));
+  assert.ok(!ex.traits.includes('rsf') && ex.traits.includes('nickname'), 'rsf معلومة مباشرة وحيدة لا تُسأل');
   assert.deepStrictEqual(
     validateExtract({ field: 'politics', traits: ['oud', 'nickname'] }).traits, ['nickname'],
     'صفة لا تصلح للمجال تُحذف');

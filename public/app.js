@@ -102,11 +102,13 @@ function render(step) {
     $('announce-actions').hidden = false;
     $('btn-again').hidden = true;
     show('announce');
+    preloadInterstitial();
   } else if (step.type === 'give_up') {
     $('learn-msg').textContent = '';
     $('learn-name').value = '';
     setMood('sad');
     show('giveup');
+    preloadInterstitial();
   }
 }
 async function guard(fn, options = {}) {
@@ -141,13 +143,94 @@ NET.watch({
     }
   },
 });
+
+// «العب تاني»: يفتح الإعلان المنبثق أولاً (مؤقت 8 ثوانٍ وX فوري،
+// ولا دخول لموقع المعلن إلا بضغطة صريحة)، وبعد إغلاقه/انتهائه
+// تبدأ جولة جديدة فوراً. إن لم يملأ الإعلان تبدأ الجولة مباشرة
+// بلا تعليق. التحميل المسبق خفي وغير قابل للمس فلا يبتلع ضغطة الزر.
+let adFrame = null;
+let adPreloadAt = 0;
+let lastAdShownAt = 0;
+function preloadInterstitial() {
+  if (adFrame || Date.now() - lastAdShownAt < 45000) return;
+  adPreloadAt = Date.now();
+  const frame = document.createElement('iframe');
+  frame.title = 'إعلان';
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups');
+  frame.style.cssText = 'position:fixed;inset:auto 0 0 auto;width:300px;height:250px;' +
+    'visibility:hidden;pointer-events:none;border:0;z-index:-1';
+  frame.src = '/ad-interstitial.html';
+  document.body.appendChild(frame);
+  adFrame = frame;
+}
+function adHasContent() {
+  try {
+    const doc = adFrame && adFrame.contentDocument;
+    if (!doc) return false;
+    for (const img of doc.querySelectorAll('img')) {
+      const r = img.getBoundingClientRect();
+      if (img.complete && img.naturalWidth > 40 && r.width > 40 && r.height > 15) return true;
+    }
+    for (const f of doc.querySelectorAll('iframe')) {
+      const r = f.getBoundingClientRect();
+      if (r.width > 100 && r.height > 50) {
+        try {
+          const inner = f.contentDocument;
+          if (inner && inner.querySelector('img')) return true;
+        } catch { return true; } // إطار شبكة عبر النطاقات بحجم إعلان
+      }
+    }
+  } catch { /* لا محتوى مثبت */ }
+  return false;
+}
+function dropAdFrame() {
+  if (adFrame) { adFrame.remove(); adFrame = null; }
+}
+async function playAgain() {
+  preloadInterstitial();
+  // انتظر الملء قليلاً فقط: لا تعليق للاعب إن لم يملأ الإعلان
+  const deadline = Date.now() + 4000;
+  while (adFrame && !adHasContent() && Date.now() < deadline)
+    await new Promise((r) => setTimeout(r, 250));
+  if (!adFrame || !adHasContent()) {
+    dropAdFrame();
+    await start();
+    return;
+  }
+  lastAdShownAt = Date.now();
+  const frame = adFrame;
+  frame.style.cssText = '';
+  $('ad-slot').appendChild(frame);
+  $('ad-modal').hidden = false;
+  $('ad-close').disabled = false; // guard عطّل أزرار اللعبة، X يبقى فورياً
+  await new Promise((resolve) => {
+    let remaining = 8;
+    const tick = () => {
+      $('ad-countdown').textContent = 'إعلان — يُغلق بعد ' + remaining + ' ث';
+      if (remaining <= 0) { close(); return; }
+      remaining--;
+      timer = setTimeout(tick, 1000);
+    };
+    let timer = null;
+    const close = () => {
+      clearTimeout(timer);
+      $('ad-modal').hidden = true;
+      dropAdFrame();
+      resolve();
+    };
+    $('ad-close').onclick = close;
+    tick();
+  });
+  await start();
+}
+
 async function start() {
   setMood('thinking');
   render(await game.start());
 }
 $('btn-start').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
-$('btn-again').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
-$('btn-again2').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
+$('btn-again').addEventListener('click', () => guard(playAgain, { autoRetryOnOnline: true }));
+$('btn-again2').addEventListener('click', () => guard(playAgain, { autoRetryOnOnline: true }));
 $('btn-restart').addEventListener('click', () => guard(start, { autoRetryOnOnline: true }));
 document.querySelectorAll('[data-answer]').forEach((btn) => {
   btn.addEventListener('click', () => {

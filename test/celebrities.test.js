@@ -15,7 +15,8 @@ test('المشاهير الاثنا عشر: بذرة وصور حقيقية مخ�
   assert.strictEqual(celebs.length, 12);
   for (const c of celebs) {
     assert.ok(c.male && c.alive, c.name);
-    assert.ok(c.sigs.length >= 1, c.name);
+    assert.deepStrictEqual(c.sigs, [], c.name + ': لا أسئلة مباشرة');
+    assert.strictEqual(c.sig, null, c.name);
     assert.ok(c.sources.length >= 1, c.name);
     const entry = celebrityPhotos[c.name];
     assert.ok(entry, c.name);
@@ -23,16 +24,11 @@ test('المشاهير الاثنا عشر: بذرة وصور حقيقية مخ�
     const bytes = Buffer.from(entry.data, 'base64');
     assert.ok(bytes.length > 5000, c.name);
     assert.strictEqual(bytes[0], 0xff); assert.strictEqual(bytes[1], 0xd8); // JPEG
-    for (const q of c.sigs) {
-      const male = genderizeText(q, true);
-      assert.ok(!/حسابها|أخيها|طوّرت|صُنّفت/.test(male), c.name + ': ' + male);
-    }
     assert.ok(!JSON.stringify(c.facts).match(/\+?\d{9,}/), c.name + ' بلا أرقام هواتف');
   }
   const hayyan = celebs.find((c) => c.name === 'حيان محمد');
-  assert.ok(hayyan.traits.includes('medical_student'));
-  assert.ok(hayyan.traits.includes('academy_founder'));
-  assert.ok(hayyan.sigs.some((q) => q.includes('منو ده؟')));
+  assert.ok(!hayyan.traits.includes('medical_student'));
+  assert.ok(!hayyan.traits.includes('academy_founder'));
   assert.ok(JSON.stringify(hayyan.facts).includes('hyyan55'));
   assert.ok(JSON.stringify(hayyan.facts).includes('hyyan404'));
 

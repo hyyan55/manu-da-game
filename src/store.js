@@ -6,6 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { normalizeName } = require('./normalize');
 const { normalizePhotoChoice } = require('./photo-choice');
+const { sanitizeTraits } = require('./question-policy');
 // صور المشاهير الجدد الحقيقية من حساباتهم الرسمية (بايتات مضمّنة نصياً
 // لأن روابط CDN تيك توك موقّعة وتنتهي): تُزرع في character_photos عند
 // الإقلاع وتُختار ثابتة، ولا تُستبدل أبداً بعد اختيار المشرف صورة أخرى
@@ -30,8 +31,10 @@ function toCharacter(row) {
   return {
     slug: row.slug, name: row.name, field: row.field,
     male: !!row.male, alive: !!row.alive, era: row.era, region: row.region,
-    traits: row.traits || [], sig: row.sig || null,
-    sigs: row.sigs || [], facts: row.facts || {},
+    // لا معلومات مباشرة: الأسئلة المميزة محذوفة والصفات معمّمة عند القراءة
+    // مهما بقي في القاعدة، فلا يصل سؤال مباشر إلى اللاعب أبداً
+    traits: sanitizeTraits(row.traits || []), sig: null,
+    sigs: [], facts: row.facts || {},
     photoUrl: photo.photoUrl,
     photoCandidates: photo.photoCandidates,
     photoSelected: !!(row.photo_selected ?? row.photoSelected),
@@ -81,6 +84,7 @@ class FileStore {
       }
       else this.data.characters.push(row);
     }
+    for (const row of this.data.characters) { row.sig = null; row.sigs = []; }
     for (const c of seed) {
       const entry = celebrityPhotos[c.name];
       if (!entry) continue;
@@ -210,6 +214,10 @@ class PgStore {
          JSON.stringify(c.traits), c.sig, JSON.stringify(c.sigs || []),
          JSON.stringify(c.facts || {}), c.photoUrl, JSON.stringify(c.sources || [])]);
     }
+    // تنظيف القاعدة الحية كلها (بذرة ومتعلمة): حذف الأسئلة المميزة
+    // المباشرة نهائياً من كل الشخصيات الـ191
+    await this.pool.query(
+      "UPDATE characters SET sig=NULL, sigs='[]'::jsonb, updated_at=now() WHERE sig IS NOT NULL OR sigs <> '[]'::jsonb");
     for (const c of seed) {
       const entry = celebrityPhotos[c.name];
       if (!entry) continue;

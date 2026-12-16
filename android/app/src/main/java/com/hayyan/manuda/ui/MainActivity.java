@@ -251,8 +251,8 @@ public final class MainActivity extends AppCompatActivity {
 
     private void wireActions() {
         findViewById(R.id.startButton).setOnClickListener(v -> guard(this::startGame, true));
-        findViewById(R.id.againButton).setOnClickListener(v -> guard(this::startGame, true));
-        findViewById(R.id.again2Button).setOnClickListener(v -> guard(this::startGame, true));
+        findViewById(R.id.againButton).setOnClickListener(v -> guard(this::playAgain, true));
+        findViewById(R.id.again2Button).setOnClickListener(v -> guard(this::playAgain, true));
         findViewById(R.id.restartButton).setOnClickListener(v -> guard(this::startGame, true));
         findViewById(R.id.aboutButton).setOnClickListener(v ->
                 startActivity(new Intent(this, AboutActivity.class)));
@@ -282,7 +282,6 @@ public final class MainActivity extends AppCompatActivity {
                             announceActions.setVisibility(View.GONE);
                             againButton.setVisibility(View.VISIBLE);
                             setMood("happy");
-                            ads.roundFinished();
                         });
                     }
                     @Override public void onError(ApiClient.ApiError error) {
@@ -342,11 +341,13 @@ public final class MainActivity extends AppCompatActivity {
         };
     }
 
+    // «العب تاني»: البيني المنبثق أولاً بمؤقته وX، وبعد إغلاقه
+    // تبدأ جولة جديدة فوراً؛ بلا ملء تبدأ مباشرة بلا تعليق
+    private void playAgain() {
+        ads.roundFinished(this::startGame);
+    }
+
     private void startGame() {
-        if (vm.roundFinishedPendingAd) {
-            vm.roundFinishedPendingAd = false;
-            ads.roundFinished();
-        }
         vm.confirmed = false;
         setMood("thinking");
         vm.repository.start(stepCallback());
@@ -425,7 +426,6 @@ public final class MainActivity extends AppCompatActivity {
             setMood("happy");
             show("announce");
         } else if ("give_up".equals(type)) {
-            vm.roundFinishedPendingAd = true;
             learnMessage.setText("");
             learnNameInput.setText("");
             setMood("sad");

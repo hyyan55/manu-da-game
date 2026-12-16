@@ -14,7 +14,6 @@ const TRAITS = {
   hakiba: ['هل تنتمي الشخصية لجيل أغاني الحقيبة؟', ['singer']],
   modern: ['هل أسلوب الشخصية الغنائي حديث/شبابي؟', ['singer']],
   daluka: ['هل يرتبط غناء الشخصية بالدلوكة؟', ['singer']],
-  tambour: ['هل تغنّي الشخصية بمصاحبة الطنبور؟', ['singer']],
   composer: ['هل تلحّن الشخصية أعمالها بنفسها؟', ['singer']],
   pioneer: ['هل تُعدّ الشخصية من الروّاد الأوائل في مجالها؟', null],
   nickname: ['هل للشخصية لقب مشهور يعرفها به الجمهور؟', null],
@@ -41,7 +40,6 @@ const TRAITS = {
   minister: ['هل تولّت الشخصية منصباً وزارياً؟', ['politics', 'media', 'religion', 'society', 'writer']],
   military: ['هل للشخصية خلفية عسكرية؟', ['politics']],
   army_chief: ['هل الشخصية قائد للجيش؟', ['politics']],
-  rsf: ['هل ترتبط الشخصية بقوات الدعم السريع؟', ['politics']],
   army: ['هل الشخصية من قيادات الجيش؟', ['politics']],
   coup: ['هل وصلت الشخصية للحكم بانقلاب عسكري؟', ['politics']],
   party: ['هل ترتبط الشخصية بحزب سياسي؟', ['politics', 'society', 'religion']],
@@ -69,7 +67,6 @@ const TRAITS = {
   madah: ['هل عُرفت الشخصية بالمدائح النبوية؟', ['religion', 'singer']],
   qadiriyya: ['هل تنتمي الشخصية للطريقة القادرية؟', ['religion']],
   khatmiyya: ['هل تنتمي الشخصية للطريقة الختمية؟', ['religion']],
-  burhaniyya: ['هل تنتمي الشخصية للطريقة البرهانية؟', ['religion']],
   scholar: ['هل الشخصية عالم دين؟', ['religion', 'society', 'writer']],
   imam: ['هل الشخصية إمام مسجد؟', ['religion']],
   preacher: ['هل الشخصية داعية؟', ['religion']],
@@ -92,7 +89,6 @@ const TRAITS = {
   radio_songs: ['هل بُثّت أغاني الشخصية عبر إذاعة أم درمان في عصرها الذهبي؟', ['singer']],
   album: ['هل أصدرت الشخصية ألبومات غنائية مسجلة؟', ['singer']],
   wedding_singer: ['هل اشتهرت الشخصية بالغناء في حفلات الأعراس والمناسبات؟', ['singer']],
-  aghani_program: ['هل شاركت الشخصية في برنامج «أغاني وأغاني»؟', ['singer', 'media']],
   love_songs: ['هل اشتهرت الشخصية بأغاني عاطفية؟', ['singer']],
   fusha_songs: ['هل غنّت الشخصية قصائد بالفصحى؟', ['singer']],
   lyricist: ['هل تكتب الشخصية كلمات أغانيها؟', ['singer', 'media']],
@@ -111,8 +107,6 @@ const TRAITS = {
   afcon: ['هل شاركت الشخصية في كأس أمم أفريقيا؟', ['football']],
   national_captain: ['هل حملت الشخصية شارة كابتن المنتخب الوطني؟', ['football']],
   current_player: ['هل ما زالت الشخصية تلعب حالياً؟', ['football']],
-  libya_pro: ['هل احترفت الشخصية في الدوري الليبي؟', ['football']],
-  african_title: ['هل فازت الشخصية ببطولة أفريقية للأندية؟', ['football']],
   diwan: ['هل صدر للشخصية ديوان شعر؟', ['writer']],
   short_stories: ['هل كتبت الشخصية قصصاً قصيرة؟', ['writer']],
   literary_prize: ['هل نالت الشخصية جائزة أدبية عربية أو عالمية؟', ['writer']],
@@ -131,7 +125,6 @@ const TRAITS = {
   elected_office: ['هل وصلت الشخصية إلى منصبها بانتخابات ديمقراطية؟', ['politics']],
   overthrown: ['هل أُطيح بالشخصية بانقلاب أو ثورة؟', ['politics']],
   sovereign_council: ['هل كانت الشخصية عضواً في مجلس السيادة؟', ['politics']],
-  security_chief: ['هل تولّت الشخصية إدارة جهاز الأمن والمخابرات؟', ['politics']],
   darfur_link: ['هل ترتبط الشخصية بدارفور ارتباطاً مباشراً؟', ['politics']],
   radio_drama: ['هل عملت الشخصية في الدراما الإذاعية؟', ['acting']],
   tv_series: ['هل شاركت الشخصية في مسلسلات تلفزيونية؟', ['acting']],
@@ -140,9 +133,7 @@ const TRAITS = {
   fixed_character: ['هل اشتهرت الشخصية بشخصية كوميدية ثابتة؟', ['acting']],
   editor_in_chief: ['هل ترأست الشخصية تحرير صحيفة؟', ['media']],
   talk_show: ['هل قدّمت الشخصية برنامجاً حوارياً تلفزيونياً؟', ['media']],
-  correspondent: ['هل عملت الشخصية مراسلة لقناة عربية؟', ['media']],
   media_founder: ['هل أسست الشخصية صحيفة أو قناة؟', ['media']],
-  sports_media: ['هل بدأت الشخصية من الإعلام الرياضي؟', ['media']],
   tariqa_founder: ['هل أسست الشخصية طريقة صوفية؟', ['religion']],
   tomb_shrine: ['هل للشخصية قبة/ضريح مشهور يُزار؟', ['religion']],
   friday_preacher: ['هل عُرفت الشخصية بخطب الجمعة؟', ['religion']],
@@ -158,13 +149,11 @@ const TRAITS = {
   un_role: ['هل شغلت الشخصية منصباً في الأمم المتحدة أو منظماتها؟', ['society', 'politics']],
   industry: ['هل ارتبطت أعمال الشخصية بالصناعة؟', ['society']],
   middle_distance: ['هل تخصصت الشخصية في سباقات 400/800 متر؟', ['sport']],
-  high_jump: ['هل تخصصت الشخصية في الوثب العالي؟', ['sport']],
   african_games_gold: ['هل نالت الشخصية ذهبية الألعاب الأفريقية؟', ['sport']],
   world_championship: ['هل شاركت الشخصية في بطولة العالم لألعاب القوى؟', ['sport']],
   national_record: ['هل تحمل الشخصية رقماً قياسياً سودانياً في تخصصها؟', ['sport']],
   prison: ['هل سُجنت الشخصية بسبب مواقفها أو نشاطها؟', null],
   race800: ['هل تخصصت الشخصية في سباق 800 متر؟', ['sport']],
-  race400: ['هل تخصصت الشخصية في سباق 400 متر؟', ['sport']],
   abroad_now: ['هل تقيم الشخصية حالياً خارج السودان؟', null],
   // صفات غنية مضافة من حقائق موثقة (ويكيبيديا/ويكيداتا) أو اشتقاق موثق منها
   award_winner: ['هل نالت الشخصية جائزة أو وساماً معروفاً؟', null],
@@ -172,17 +161,6 @@ const TRAITS = {
   former_teacher: ['هل عملت الشخصية مدرساً/مدرسة في فترة من حياتها؟', null],
   lived_exile: ['هل عاشت الشخصية فترة في المنفى؟', null],
   sibling_famous: ['هل للشخصية أخ أو أخت مشهورة أيضاً؟', null],
-  born_khartoum: ['هل وُلدت الشخصية في الخرطوم؟', null],
-  born_omdurman: ['هل وُلدت الشخصية في أم درمان؟', null],
-  born_wad_madani: ['هل وُلدت الشخصية في ود مدني؟', null],
-  born_kassala: ['هل وُلدت الشخصية في كسلا؟', null],
-  born_port_sudan: ['هل وُلدت الشخصية في بورتسودان؟', null],
-  born_atbara: ['هل وُلدت الشخصية في عطبرة؟', null],
-  born_shendi: ['هل وُلدت الشخصية في شندي؟', null],
-  born_elobeid: ['هل وُلدت الشخصية في الأبيض؟', null],
-  born_nyala: ['هل وُلدت الشخصية في نيالا؟', null],
-  born_dongola: ['هل وُلدت الشخصية في دنقلا؟', null],
-  born_abroad: ['هل وُلدت الشخصية خارج السودان؟', null],
   died_young: ['هل توفيت الشخصية قبل بلوغ الخمسين؟', null],
   long_lived: ['هل عاشت الشخصية عمراً طويلاً تجاوز 85 عاماً؟', null],
   born_before_1930: ['هل وُلدت الشخصية قبل سنة 1930؟', null],
@@ -204,12 +182,12 @@ const TRAITS = {
   olympic_athlete: ['هل الشخصية عدّاء/عدّاءة أولمبية في ألعاب القوى؟', ['sport']],
   women_pioneer: ['هل الشخصية رائدة سودانية في مجالها ودافعت عن قضايا المرأة؟', null],
   tiktok_creator: ['هل اشتهرت الشخصية بصناعة المحتوى على تيك توك؟', ['acting', 'media', 'society']],
-  million_followers: ['هل تجاوز عدد متابعي الشخصية مليون متابع؟', null],
+  million_followers: ['هل للشخصية أكثر من مليون متابع؟', null],
   brother_duo: ['هل اشتهرت الشخصية مع أخيها كثنائي؟', ['acting']],
-  organ_player: ['هل تعزف الشخصية الأورغن؟', ['acting', 'singer', 'media']],
-  medical_student: ['هل الشخصية طالبة طب؟', ['society']],
-  software_developer: ['هل الشخصية مطورة برمجيات؟', ['society', 'media']],
-  academy_founder: ['هل أسست الشخصية أكاديمية تعليمية؟', ['society']],
+  followers_over_500k: ['هل للشخصية أكثر من نصف مليون متابع؟', null],
+  followers_over_1500k: ['هل للشخصية أكثر من مليون ونصف المليون متابع؟', null],
+  group_content: ['هل تظهر الشخصية غالباً مع مجموعة أو شركاء في محتواها؟', ['acting', 'media']],
+  musical_content: ['هل يمزج محتوى الشخصية الكوميديا بالموسيقى أو العزف؟', ['acting', 'media', 'singer']],
 };
 
 const QUESTIONS = [
@@ -232,7 +210,7 @@ const QUESTION_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 
 // قيمة السؤال عند شخصية: true / false / null (لا ينطبق أو غير معروف)
 function valueOf(character, qid) {
-  if (qid.startsWith('sig:')) return character.slug === qid.slice(4).split('#')[0];
+  if (qid.startsWith('sig:')) return null; // أسئلة مميزة مباشرة محذوفة نهائياً
   if (qid === 'alive') return !!character.alive;
   if (qid === 'male') return !!character.male;
   if (qid.startsWith('field_')) return character.field === qid.slice(6);
@@ -252,14 +230,9 @@ function valueOf(character, qid) {
   return null;
 }
 
-// أسئلة الشخصية المميزة: عدة أسئلة لا واحد (الأول sig، والباقي sigs)
-function characterSigs(character) {
-  const list = [];
-  if (character.sig) list.push(character.sig);
-  for (const q of character.sigs || []) if (q && !list.includes(q)) list.push(q);
-  return list;
-}
-// معرف سؤال مميز: الأول sig:slug توافقاً مع الجلسات القديمة، والباقي sig:slug#i
+// لا أسئلة مميزة خاصة بشخصية: معلومة مباشرة ممنوعة بأمر المستخدم.
+// التأكيد بأسئلة الصفات العامة المشتركة في بنك الأسئلة فقط.
+function characterSigs() { return []; }
 function sigQuestionId(slug, index) { return index === 0 ? 'sig:' + slug : `sig:${slug}#${index}`; }
 
 // اشتقاق الصفات المركبة من صفات مؤكدة فقط (اقتران منطقي موثق)

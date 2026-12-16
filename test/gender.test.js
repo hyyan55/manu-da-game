@@ -32,18 +32,17 @@ const MASC = ['اشتهر', 'وُلد', 'غنّى', 'لُقّب', 'سُجن', '�
 const wordIn = (text, word) =>
   new RegExp(`(?<![\\u0621-\\u064A\\u064B-\\u0652\\u0670])و?${word}(?![\\u0621-\\u064A\\u064B-\\u0652\\u0670])`).test(text);
 
-test('محمد يونس إدريس: سؤال مميز مذكر لا مؤنث', () => {
+test('محمد يونس إدريس: بلا سؤال مباشر وعناوين صفاته مذكرة', () => {
   const c = characters.find((x) => x.name === 'محمد يونس إدريس');
   assert.ok(c && c.male);
-  assert.strictEqual(genderizeText(c.sig, c.male),
-    'هل تخصص في الوثب العالي ونال ذهبية الألعاب الأفريقية 2011؟');
+  assert.strictEqual(c.sig, null);
   for (const t of c.traits) {
     const label = genderizeText(TRAIT_LABELS[t], true);
     for (const w of FEM) assert.ok(!wordIn(stripQuoted(label), w), `${t}: ${label}`);
   }
 });
 
-test('كل الأسئلة المميزة: لا مؤنث لرجل ولا مذكر لامرأة', () => {
+test('لا أسئلة مميزة لأي شخصية: صفر مباشرة في البذرة كلها', () => {
   for (const c of characters) {
     for (const sig of c.sigs || []) {
       const shown = stripQuoted(genderizeText(sig, c.male));
@@ -71,7 +70,7 @@ test('قوالب أسئلة الصفات وعناوين الأدمن بصيغت�
   }
 });
 
-test('المحرك يعرض السؤال المميز بصيغة جنس صاحبه', () => {
+test('المحرك يعرض أسئلة الصفات بصيغة جنس صاحبها', () => {
   const target = characters.find((c) => c.name === 'محمد يونس إدريس');
   let state = { answers: [], confirmationFor: null, confirmationMatches: 0 };
   const texts = [];

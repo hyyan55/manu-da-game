@@ -87,10 +87,17 @@ public final class AdsManager {
         }, BANNER_RETRY_MS);
     }
 
-    /** يُنادى فقط بعد انتهاء جولة وقرار اللاعب، أبداً أثناء الأسئلة. */
-    public void roundFinished() {
+    /**
+     * «العب تاني»: يفتح البيني أولاً، وبعد إغلاقه/انتهائه يُنادى
+     * onDone لبدء جولة جديدة. إن لم يملأ أو كان ضمن حد 45 ثانية
+     * يُنادى onDone فوراً فتبدأ الجولة مباشرة بلا تعليق.
+     */
+    public void roundFinished(Runnable onDone) {
         long now = System.currentTimeMillis();
-        if (now - lastInterstitialShownAt < INTERSTITIAL_MIN_INTERVAL_MS) return;
+        if (now - lastInterstitialShownAt < INTERSTITIAL_MIN_INTERVAL_MS) {
+            if (onDone != null) onDone.run();
+            return;
+        }
         boolean started = AdsterraAds.showInterstitial(activity,
                 this::saveDiag, new AdsterraAds.ResultListener() {
                     @Override public void onVerified() {
@@ -103,6 +110,7 @@ public final class AdsManager {
                     }
                 });
         if (started) lastInterstitialShownAt = now;
+        else if (onDone != null) onDone.run();
     }
 
     private void saveDiag(String message) {
