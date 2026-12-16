@@ -30,12 +30,10 @@ async function login(base) {
   return r.headers.get('set-cookie').split(';')[0];
 }
 
-test('public announcement is the seeded new-characters message', async (t) => {
+test('cancelled announcement is disabled: public endpoint returns null', async (t) => {
   const { base } = await startServer(t);
   const d = await (await fetch(base + '/api/announcement')).json();
-  assert.equal(d.announcement.id, 'new-characters-2026-12-16');
-  assert.match(d.announcement.text, /تمت إضافة شخصيات جديدة/);
-  assert.match(d.announcement.text, /افولي/);
+  assert.equal(d.announcement, null);
 });
 
 test('admin renew gives a new id, save/disable keeps id and hides it', async (t) => {
@@ -88,12 +86,11 @@ test('android next release fetches announcement, موافق saves seen id', () =
   assert.match(read('android/app/build.gradle'), /versionName "3.2.14"/);
 });
 
-test('ad pages carry the one-time announcement for the current app', () => {
+test('ad pages are clean: no announcement, ad units stay', () => {
   for (const f of ['public/ad-banner.html', 'public/ad-interstitial.html']) {
     const html = read(f);
-    assert.ok(html.includes("fetch('/api/announcement'"), f);
-    assert.ok(html.includes('manu_seen_announcement_id'), f);
-    assert.ok(html.includes("'موافق'"), f);
+    assert.ok(!html.includes('announcement'), f);
+    assert.ok(!html.includes('manu-announce'), f);
     assert.ok(html.includes('bauval.org/22/') && html.includes('bauval.org/14/'),
       f + ': ad units stay');
   }

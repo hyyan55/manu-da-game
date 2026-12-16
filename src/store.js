@@ -14,7 +14,7 @@ const { normalizePhotoChoice } = require('./photo-choice');
 const DEFAULT_ANNOUNCEMENT = {
   id: 'new-characters-2026-12-16',
   text: 'تمت إضافة شخصيات جديدة 🎉\nافولي والتش واولاد حيدر وكارتا وعلي بطة وكبريتيد وغيرهم — جرّب تخمّنهم!',
-  enabled: true,
+  enabled: false, // أُلغيت بأمر المستخدم 2026-12-16: لا تظهر لأحد
 };
 let celebrityPhotos = {};
 try { celebrityPhotos = require('./celebrity-photos.json'); } catch { celebrityPhotos = {}; }
@@ -62,6 +62,9 @@ class FileStore {
     }
     this.data.photos = this.data.photos || [];
     if (!this.data.announcement) this.data.announcement = { ...DEFAULT_ANNOUNCEMENT };
+    // إلغاء الرسالة الحالية بأمر المستخدم: تُعطَّل أينما زُرعت مفعّلة
+    if (this.data.announcement.id === DEFAULT_ANNOUNCEMENT.id)
+      this.data.announcement.enabled = false;
     for (const c of seed) {
       const i = this.data.characters.findIndex((x) => x.slug === c.slug);
       const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
@@ -220,6 +223,12 @@ class PgStore {
         `INSERT INTO app_settings (key,value) VALUES ('announcement',$1::jsonb)
          ON CONFLICT (key) DO NOTHING`,
         [JSON.stringify(DEFAULT_ANNOUNCEMENT)]);
+      await this.pool.query(
+        `UPDATE app_settings
+         SET value=jsonb_set(value,'{enabled}','false'::jsonb), updated_at=now()
+         WHERE key='announcement' AND value->>'id'=$1
+           AND value->>'enabled'='true'`,
+        [DEFAULT_ANNOUNCEMENT.id]);
       // تُختار ثابتة مرة واحدة؛ اختيار المشرف اللاحق لا يمسحه أي نشر
       await this.pool.query(
         `UPDATE characters SET photo_url=$2, photo_candidates=$3::jsonb,
