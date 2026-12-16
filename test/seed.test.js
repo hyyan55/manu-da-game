@@ -13,7 +13,7 @@ test('البذرة: 150+ شخصية، مجالات وصفات صالحة، رو�
     assert.ok(['old', 'mid', 'new'].includes(c.era), c.name);
     for (const t of c.traits) assert.ok(TRAITS[t], `${c.name}: صفة غير معروفة ${t}`);
     // مصادر موثقة وموثقة في scripts/photos-report.md: ويكيميديا/Deezer أو صفحات رسمية/إخبارية بسياق مؤكد
-    if (c.photoUrl) assert.match(c.photoUrl, /^https:\/\/[^/]+\/.+/, c.name);
+    if (c.photoUrl) assert.match(c.photoUrl, /^(https:\/\/[^/]+\/.+|\/api\/photos\/[0-9a-f-]{36})$/, c.name);
   }
   const withPhoto = characters.filter((c) => c.photoUrl).length;
   console.log(`شخصيات=${characters.length} بصورة=${withPhoto} افتراضية=${characters.length - withPhoto} بسؤال مميز=${characters.filter((c) => c.sig).length}`);

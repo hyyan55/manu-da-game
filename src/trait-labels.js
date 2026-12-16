@@ -193,6 +193,13 @@ const TRAIT_LABELS = {
  "prison": "سُجنت بسبب مواقفها أو نشاطها",
  "race800": "تخصصت في سباق 800 متر",
  "race400": "تخصصت في سباق 400 متر",
- "abroad_now": "تقيم حالياً خارج السودان"
+ "abroad_now": "تقيم حالياً خارج السودان",
+ "tiktok_creator": "صانعة محتوى على تيك توك",
+ "million_followers": "تجاوزت مليون متابع",
+ "brother_duo": "اشتهرت مع أخيها كثنائي",
+ "organ_player": "تعزف الأورغن",
+ "medical_student": "طالبة طب",
+ "software_developer": "مطورة برمجيات",
+ "academy_founder": "أسست أكاديمية تعليمية"
 };
 module.exports = { TRAIT_LABELS };

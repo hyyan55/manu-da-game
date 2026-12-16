@@ -190,10 +190,24 @@ const R = [
   ['محمد يونس إدريس','sport',1,1,'new','west','athletics high_jump world_championship african_games_gold national_record retired tv'],
   ['نوال الجاك','sport',0,1,'new','central','athletics olympic middle_distance world_championship retired tv race400'],
   ['أمينة بخيت','sport',0,1,'new','central','athletics olympic middle_distance world_championship retired tv race800'],
+  // ===== صناع محتوى تيك توك =====
+  ['افولي','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname fixed_character tiktok_creator'],
+  ['التش الكوميدي','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator million_followers'],
+  ['أحمد حيدر','acting',1,1,'new','unknown','comedian social youtube_comedy actor sibling_famous brother_duo tiktok_creator million_followers'],
+  ['مهند حيدر','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname sibling_famous brother_duo tiktok_creator'],
+  ['حامد الجامد','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname fixed_character tiktok_creator'],
+  ['مطر','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator'],
+  ['اسامه محمد','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator million_followers'],
+  ['العوام','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator million_followers'],
+  ['كارتا','acting',1,1,'new','west','comedian social youtube_comedy actor nickname tiktok_creator million_followers diaspora abroad_now born_nyala'],
+  ['علي بطة','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator'],
+  ['كبريتيد','acting',1,1,'new','unknown','comedian social youtube_comedy actor nickname tiktok_creator organ_player'],
+  // ===== مشاهير: مؤسس اللعبة =====
+  ['حيان محمد','society',1,1,'new','east','social tiktok_creator education company_founder medical_student software_developer academy_founder'],
 ];
 
 
-// سؤال مميز واحد لكل شخصية (178/178): حقيقة ملموسة معروفة، أو تركيبة حقائق مؤكدة حيث لا حقيقة فريدة موثقة؛ يُسأل فقط في مرحلة التأكيد الصامت.
+// سؤال مميز واحد لكل شخصية (190/190): حقيقة ملموسة معروفة، أو تركيبة حقائق مؤكدة حيث لا حقيقة فريدة موثقة؛ يُسأل فقط في مرحلة التأكيد الصامت.
 const SIG = {
   'محمد وردي': 'هل لقب الشخصية «فنان أفريقيا الأول»؟',
   'إبراهيم الكاشف': 'هل تُعدّ الشخصية رائدة الأغنية السودانية الحديثة من ود مدني؟',
@@ -373,7 +387,87 @@ const SIG = {
   'محمد يونس إدريس': 'هل تخصصت الشخصية في الوثب العالي ونالت ذهبية الألعاب الأفريقية 2011؟',
   'نوال الجاك': 'هل تخصصت الشخصية في سباق 400 متر وشاركت في الأولمبياد؟',
   'أمينة بخيت': 'هل تخصصت الشخصية في سباق 800 متر وشاركت في الأولمبياد؟',
+  'افولي': 'هل اشتهرت الشخصية باسكتش «الأستاذ» وضحكة الأغنياء؟',
+  'التش الكوميدي': 'هل حسابها على تيك توك هو «tsh_731» ووصفه «انا تمام الحمدلله»؟',
+  'أحمد حيدر': 'هل الشخصية أحد «اولاد حيدر» وحسابها «haidrov188»؟',
+  'مهند حيدر': 'هل لقب الشخصية «هنو» وهي أخو أحمد حيدر؟',
+  'حامد الجامد': 'هل لقب الشخصية «الجامد» وحسابها «darealsmeth2»؟',
+  'مطر': 'هل حسابها «matar999999» ووصفه «اضحك سااي ان شاءالله مضره»؟',
+  'اسامه محمد': 'هل لقب الشخصية «سماسم» وحسابها «osama_mohamed17»؟',
+  'العوام': 'هل لقب الشخصية «ملك الضحك» واحتفلت بمليون متابع على تيك توك؟',
+  'كارتا': 'هل الشخصية من نيالا وتقيم في بريطانيا وحسابها «tijani454»؟',
+  'علي بطة': 'هل حسابها «aloosh_bath» واشتهرت بعبارة «الفيديو طلع من كسلا وصل وين؟»؟',
+  'كبريتيد': 'هل حسابها «kbrited_23» وتعزف الأورغن؟',
+  'حيان محمد': 'هل أسست الشخصية أكاديمية بوصلة للذكاء الاصطناعي؟',
 };
+
+// أسئلة مميزة إضافية موثقة للمشاهير الجدد (تُسأل في التأكيد الصامت فقط)
+const EXTRA_SIGS = {
+  'افولي': ['هل حسابها على تيك توك هو «_afoly_7»؟'],
+  'التش الكوميدي': ['هل تجاوز عدد متابعيها مليوناً ونصف المليون على تيك توك؟'],
+  'أحمد حيدر': ['هل تجاوز عدد متابعيها مليونين على تيك توك؟'],
+  'مهند حيدر': ['هل حسابها على تيك توك هو «muhannadhaider12»؟'],
+  'العوام': ['هل حسابها على تيك توك هو «awam_salah»؟'],
+  'كارتا': ['هل تجاوز عدد متابعيها مليونين على تيك توك؟',
+    'هل اشتهرت الشخصية بكوميديا عفوية من بريطانيا؟'],
+  'علي بطة': ['هل اقترب عدد متابعيها من تسعمائة ألف على تيك توك؟'],
+  'كبريتيد': ['هل صُنّفت الشخصية ثالثة في قائمة أفضل خمسة كوميديين سودانيين بعد الحرب؟',
+    'هل وصف حسابها هو «كبريتيد معكم لحياة أفضل»؟'],
+  'حيان محمد': ['هل الشخصية من كسلا وتدرس الطب في جامعة الشرق للعلوم والتكنولوجيا؟',
+    'هل طوّرت الشخصية لعبة «منو ده؟» نفسها؟',
+    'هل طوّرت الشخصية تطبيق «بوصلة التطبيقات» وحسابها على GitHub هو «hyyan55»؟'],
+};
+
+// حقائق ومصادر رسمية للمشاهير الجدد: حساباتهم الرسمية، وبلا أرقام هواتف
+const CELEBRITY_FACTS = {
+  'افولي': { account: '@_afoly_7', platform: 'تيك توك', followers: 'نحو 698 ألفاً',
+    occupation: 'صانع محتوى كوميدي', distinctive: 'اسكتش الأستاذ وضحكة الأغنياء' },
+  'التش الكوميدي': { account: '@tsh_731', platform: 'تيك توك', followers: '1.6 مليون',
+    occupation: 'صانع محتوى كوميدي', distinctive: 'مقاطع ترفيهية مع اولاد حيدر' },
+  'أحمد حيدر': { account: '@haidrov188', platform: 'تيك توك', followers: '2.2 مليون',
+    occupation: 'صانع محتوى كوميدي', affiliation: 'اولاد حيدر' },
+  'مهند حيدر': { nickname: 'هنو', account: '@muhannadhaider12', platform: 'تيك توك',
+    followers: 'نحو 87 ألفاً', occupation: 'صانع محتوى كوميدي', affiliation: 'اولاد حيدر' },
+  'حامد الجامد': { nickname: 'الجامد', account: '@darealsmeth2', platform: 'تيك توك',
+    followers: 'نحو 173 ألفاً', occupation: 'ممثل كوميدي اسكتشات' },
+  'مطر': { account: '@matar999999', platform: 'تيك توك', followers: 'نحو 459 ألفاً',
+    occupation: 'صانع محتوى كوميدي', distinctive: 'اضحك سااي ان شاءالله مضره' },
+  'اسامه محمد': { nickname: 'سماسم', account: '@osama_mohamed17', platform: 'تيك توك',
+    followers: '1.9 مليون', occupation: 'صانع محتوى سوداني' },
+  'العوام': { nickname: 'ملك الضحك', account: '@awam_salah', platform: 'تيك توك',
+    followers: '1.2 مليون', occupation: 'صانع محتوى كوميدي' },
+  'كارتا': { account: '@tijani454', platform: 'تيك توك وفيسبوك', followers: '2.7 مليون',
+    city: 'نيالا، دارفور', residence: 'بريطانيا', occupation: 'صانع محتوى كوميدي عفوي' },
+  'علي بطة': { account: '@aloosh_bath', platform: 'تيك توك', followers: 'نحو 869 ألفاً',
+    occupation: 'صانع محتوى سوداني', distinctive: 'الفيديو طلع من كسلا وصل وين؟' },
+  'كبريتيد': { account: '@kbrited_23', platform: 'تيك توك', followers: 'نحو 434 ألفاً',
+    occupation: 'صانع محتوى كوميدي وعازف أورغن',
+    distinctive: 'ثالث أفضل خمسة كوميديين سودانيين بعد الحرب' },
+  'حيان محمد': { city: 'كسلا', residence: 'كسلا، السودان',
+    occupation: 'طالب طب ومطور برمجيات',
+    educatedAt: 'جامعة الشرق للعلوم والتكنولوجيا، كسلا',
+    affiliation: 'مؤسس أكاديمية بوصلة للذكاء الاصطناعي BOSLA AI Academy',
+    fieldOfWork: 'React وTypeScript والذكاء الاصطناعي',
+    famousWorks: ['أكاديمية بوصلة (دورات وحسابات طلاب وشهادات بتحقق QR)',
+      'لعبة منو ده؟', 'بوصلة التطبيقات', 'مشروع BBAN السودان'],
+    account: 'GitHub: hyyan55 — TikTok: @hyyan404' },
+};
+const CELEBRITY_SOURCES = {
+  'افولي': ['https://www.tiktok.com/@_afoly_7'],
+  'التش الكوميدي': ['https://www.tiktok.com/@tsh_731'],
+  'أحمد حيدر': ['https://www.tiktok.com/@haidrov188'],
+  'مهند حيدر': ['https://www.tiktok.com/@muhannadhaider12'],
+  'حامد الجامد': ['https://www.tiktok.com/@darealsmeth2'],
+  'مطر': ['https://www.tiktok.com/@matar999999'],
+  'اسامه محمد': ['https://www.tiktok.com/@osama_mohamed17'],
+  'العوام': ['https://www.tiktok.com/@awam_salah'],
+  'كارتا': ['https://www.tiktok.com/@tijani454'],
+  'علي بطة': ['https://www.tiktok.com/@aloosh_bath'],
+  'كبريتيد': ['https://www.tiktok.com/@kbrited_23'],
+  'حيان محمد': ['https://hayyanmohammed.onrender.com', 'https://boslaacademy.com',
+    'https://github.com/hyyan55', 'https://www.tiktok.com/@hyyan404'],
+};
+const CELEBRITY_NAMES = Object.keys(CELEBRITY_FACTS);
 
 let photos = {};
 try { photos = require('./photos.json'); } catch { photos = {}; }
@@ -447,8 +541,8 @@ const characters = R.map(([name, field, male, alive, era, region, traits]) => {
   const baseTraits = [...new Set([...traits.split(' ').filter(Boolean), ...mined])];
   const allTraits = [...new Set([...baseTraits,
     ...deriveComboTraits({ field, traits: baseTraits })])];
-  const sigs = [...new Set([sig, ...(rich.sigs || [])].filter(Boolean))].slice(0, 4);
-  const facts = { ...derivedFacts(name, field, allTraits), ...(rich.facts || {}) };
+  const sigs = [...new Set([sig, ...(EXTRA_SIGS[name] || []), ...(rich.sigs || [])].filter(Boolean))].slice(0, 4);
+  const facts = { ...derivedFacts(name, field, allTraits), ...(rich.facts || {}), ...(CELEBRITY_FACTS[name] || {}) };
   return {
     slug: slugify(name),
     name,
@@ -464,6 +558,8 @@ const characters = R.map(([name, field, male, alive, era, region, traits]) => {
     facts,
     status: 'approved',
     source: 'seed',
+    sources: CELEBRITY_SOURCES[name] || [],
+    celebrity: CELEBRITY_NAMES.includes(name),
   };
 });
 
@@ -516,4 +612,4 @@ const REGION_PHRASE = { north: 'من شمال السودان', central: 'من و
   }
 }
 
-module.exports = { characters, slugify };
+module.exports = { characters, slugify, CELEBRITY_NAMES };

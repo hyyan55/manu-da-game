@@ -18,7 +18,7 @@ test('الصحة تبين وضع القاعدة فقط: local محلياً وpos
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
   const local = await (await fetch(base + '/api/health')).json();
-  assert.deepStrictEqual(local, { ok: true, characters: 178, ai: false, db: 'local' });
+  assert.deepStrictEqual(local, { ok: true, characters: 190, ai: false, db: 'local' });
 
   const pgLike = { kind: 'postgres', listCharacters: async () => characters };
   const app2 = createApp({ store: pgLike, gemini: new Gemini({}), wiki: { lookup: async () => null } });
@@ -26,5 +26,5 @@ test('الصحة تبين وضع القاعدة فقط: local محلياً وpos
   t.after(() => server2.close());
   const pg = await (await fetch(`http://127.0.0.1:${server2.address().port}/api/health`)).json();
   assert.strictEqual(pg.db, 'postgres');
-  assert.strictEqual(pg.characters, 178);
+  assert.strictEqual(pg.characters, 190);
 });

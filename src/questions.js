@@ -203,6 +203,13 @@ const TRAITS = {
   comedy_social: ['هل الشخصية كوميدية اشتهرت عبر السوشيال ميديا؟', ['acting']],
   olympic_athlete: ['هل الشخصية عدّاء/عدّاءة أولمبية في ألعاب القوى؟', ['sport']],
   women_pioneer: ['هل الشخصية رائدة سودانية في مجالها ودافعت عن قضايا المرأة؟', null],
+  tiktok_creator: ['هل اشتهرت الشخصية بصناعة المحتوى على تيك توك؟', ['acting', 'media', 'society']],
+  million_followers: ['هل تجاوز عدد متابعي الشخصية مليون متابع؟', null],
+  brother_duo: ['هل اشتهرت الشخصية مع أخيها كثنائي؟', ['acting']],
+  organ_player: ['هل تعزف الشخصية الأورغن؟', ['acting', 'singer', 'media']],
+  medical_student: ['هل الشخصية طالبة طب؟', ['society']],
+  software_developer: ['هل الشخصية مطورة برمجيات؟', ['society', 'media']],
+  academy_founder: ['هل أسست الشخصية أكاديمية تعليمية؟', ['society']],
 };
 
 const QUESTIONS = [

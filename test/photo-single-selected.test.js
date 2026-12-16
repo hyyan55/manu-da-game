@@ -126,7 +126,8 @@ test('واجهة الأدمن: علامة مختارة واحدة فقط بعد 
   for (const id of ['loading-view', 'login-view', 'panel-view', 'list',
     'loading-msg', 'retry-btn', 'login-error', 'toggle-pass', 'password',
     'username', 'login-btn', 'login-form', 'logout-btn',
-    'tab-pending', 'tab-all', 'pending-section', 'all-section',
+    'tab-pending', 'tab-celebrities', 'tab-all', 'pending-section',
+    'celebrities-section', 'celebrities-count', 'celebrities-list', 'all-section',
     'detail-section', 'detail', 'back-btn', 'search-input', 'field-filter',
     'status-filter', 'sort-select', 'count-line', 'all-list']) {
     byId[id] = new Node('div');

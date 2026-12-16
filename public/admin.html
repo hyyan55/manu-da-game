@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=27">
+<link rel="stylesheet" href="styles.css?v=28">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -90,7 +90,7 @@
   .login-error { background: var(--paper); border: 2px solid var(--red); color: var(--red-dark);
     border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 800; }
   .login-card button.primary { margin-top: 18px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0 0; }
   .tabs button { min-height: 44px; font-size: .95rem; }
   .tabs button.active { background: var(--green); color: #fff; }
   .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 9px 0 0; }
@@ -145,13 +145,18 @@
     <h1>لوحة المشرف</h1>
     <button class="ghost logout" id="logout-btn">تسجيل خروج</button>
   </div>
-  <p class="lead">مكان القبول للمنتظرة، وكل الشخصيات الموجودة بإحصاءاتها.</p>
+  <p class="lead">مكان القبول للمنتظرة، وقسم المشاهير، وكل الشخصيات الموجودة بإحصاءاتها.</p>
   <p class="login-error" id="network-alert" role="alert" hidden></p>
   <div class="tabs" role="tablist">
     <button type="button" class="ghost active" id="tab-pending">بانتظار القبول</button>
+    <button type="button" class="ghost" id="tab-celebrities">المشاهير</button>
     <button type="button" class="ghost" id="tab-all">كل الشخصيات</button>
   </div>
   <section id="pending-section"><div id="list">جارٍ التحميل…</div></section>
+  <section id="celebrities-section" hidden>
+    <p class="count-line" id="celebrities-count"></p>
+    <div id="celebrities-list"></div>
+  </section>
   <section id="all-section" hidden>
     <div class="controls">
       <input class="search" id="search-input" type="search" placeholder="ابحث بالاسم…" aria-label="بحث بالاسم">
@@ -179,7 +184,7 @@
   </section>
 </main>
 </div>
-<script src="network.js?v=27"></script>
+<script src="network.js?v=28"></script>
 <script>
 const NET = globalThis.ManuNetwork || {
   OFFLINE_MESSAGE: 'لا يوجد اتصال بالإنترنت، شغّل الشبكة وجرّب تاني',
@@ -344,7 +349,8 @@ function buildCard(c) {
       party: 'الحزب', positions: 'مناصب', role: 'الدور/المركز', instrument: 'الآلة',
       genre: 'النوع الفني', occupation: 'المهنة', educatedAt: 'التعليم',
       awards: 'جوائز', distinctive: 'سمات مميزة', employer: 'جهة العمل',
-      memberOf: 'عضوية', fieldOfWork: 'مجال العمل', residence: 'الإقامة' };
+      memberOf: 'عضوية', fieldOfWork: 'مجال العمل', residence: 'الإقامة',
+      account: 'الحساب الرسمي', platform: 'المنصة', followers: 'المتابعون' };
     const factEntries = Object.entries(c.facts || {})
       .filter(([k, v]) => FACT_LABELS[k] && v != null && v !== '' &&
         !(Array.isArray(v) && !v.length));
@@ -620,12 +626,15 @@ function buildCard(c) {
 function showTab(tab) {
   currentTab = tab;
   document.getElementById('tab-pending').classList.toggle('active', tab === 'pending');
+  document.getElementById('tab-celebrities').classList.toggle('active', tab === 'celebrities');
   document.getElementById('tab-all').classList.toggle('active', tab === 'all');
   document.getElementById('detail-section').hidden = true;
   document.getElementById('pending-section').hidden = tab !== 'pending';
+  document.getElementById('celebrities-section').hidden = tab !== 'celebrities';
   document.getElementById('all-section').hidden = tab !== 'all';
 }
 document.getElementById('tab-pending').addEventListener('click', () => showTab('pending'));
+document.getElementById('tab-celebrities').addEventListener('click', () => showTab('celebrities'));
 document.getElementById('tab-all').addEventListener('click', () => showTab('all'));
 document.getElementById('back-btn').addEventListener('click', () => showTab(currentTab));
 function renderPending() {
@@ -638,6 +647,19 @@ function renderPending() {
     return;
   }
   for (const c of pendingCharacters) list.appendChild(buildCard(c));
+}
+// قسم المشاهير: صناع المحتوى الجدد منفصلين بصورهم وبياناتهم وإحصائياتهم،
+// وبنفس بطاقة الشخصية الكاملة فتغيير الصورة يعمل كما في بقية الشخصيات
+function renderCelebrities() {
+  const rows = allCharacters.filter((c) => c.celebrity);
+  document.getElementById('tab-celebrities').textContent =
+    'المشاهير (' + rows.length + ')';
+  document.getElementById('celebrities-count').textContent =
+    rows.length + ' من المشاهير وصناع المحتوى';
+  const list = document.getElementById('celebrities-list');
+  list.innerHTML = '';
+  if (!rows.length) { list.appendChild(el('p', 'empty', 'لا مشاهير بعد.')); return; }
+  for (const c of rows) list.appendChild(buildCard(c));
 }
 function renderAll() {
   const q = document.getElementById('search-input').value.trim();
@@ -672,6 +694,7 @@ function renderAll() {
     row.append(img, main, el('span', 'badge ' + c.status, STATUS_LABELS[c.status] || c.status));
     row.addEventListener('click', () => {
       document.getElementById('pending-section').hidden = true;
+      document.getElementById('celebrities-section').hidden = true;
       document.getElementById('all-section').hidden = true;
       const detail = document.getElementById('detail');
       detail.innerHTML = '';
@@ -715,6 +738,7 @@ async function load() {
     }
   loadingView.hidden = true; loginView.hidden = true; panelView.hidden = false;
   renderPending();
+  renderCelebrities();
   renderAll();
   showTab(currentTab);
 }

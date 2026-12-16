@@ -6,6 +6,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { normalizeName } = require('./normalize');
 const { normalizePhotoChoice } = require('./photo-choice');
+// صور المشاهير الجدد الحقيقية من حساباتهم الرسمية (بايتات مضمّنة نصياً
+// لأن روابط CDN تيك توك موقّعة وتنتهي): تُزرع في character_photos عند
+// الإقلاع وتُختار ثابتة، ولا تُستبدل أبداً بعد اختيار المشرف صورة أخرى
+let celebrityPhotos = {};
+try { celebrityPhotos = require('./celebrity-photos.json'); } catch { celebrityPhotos = {}; }
 
 function toCharacter(row) {
   if (!row) return null;
@@ -24,6 +29,7 @@ function toCharacter(row) {
     photoCandidates: photo.photoCandidates,
     photoSelected: !!(row.photo_selected ?? row.photoSelected),
     status: row.status, source: row.source,
+    celebrity: !!(row.celebrity || celebrityPhotos[row.name]),
     sources: row.sources || [], confidence: row.confidence ?? null,
     summary: row.summary || null,
     stats: {
@@ -63,6 +69,19 @@ class FileStore {
         }
       }
       else this.data.characters.push(row);
+    }
+    for (const c of seed) {
+      const entry = celebrityPhotos[c.name];
+      if (!entry) continue;
+      if (!this.data.photos.some((x) => x.id === entry.id)) {
+        this.data.photos.push({ id: entry.id, slug: c.slug, mime: entry.mime, data: entry.data });
+      }
+      const row = this.data.characters.find((x) => x.slug === c.slug);
+      if (row && !row.photoSelected) {
+        const url = '/api/photos/' + entry.id;
+        row.photoUrl = url; row.photo_url = url;
+        row.photoCandidates = [url]; row.photoSelected = true;
+      }
     }
     this.save();
   }
@@ -157,19 +176,35 @@ class PgStore {
     await this.pool.query(schema);
     for (const c of seed) {
       await this.pool.query(
-        `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,status,source)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'approved','seed')
+        `INSERT INTO characters (slug,name,normalized_name,field,male,alive,era,region,traits,sig,sigs,facts,photo_url,sources,status,source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'approved','seed')
          ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, field=EXCLUDED.field, male=EXCLUDED.male,
            alive=EXCLUDED.alive, era=EXCLUDED.era, region=EXCLUDED.region, traits=EXCLUDED.traits,
            sig=EXCLUDED.sig, sigs=EXCLUDED.sigs, facts=EXCLUDED.facts,
            -- دمج آمن: اختيار صورة المشرف لا يمسحه تحديث البذرة أبداً،
            -- والشخصيات المتعلمة المعتمدة لا تُمس أصلاً (شرط source='seed')
            photo_url=CASE WHEN characters.photo_selected THEN characters.photo_url ELSE EXCLUDED.photo_url END,
+           sources=CASE WHEN EXCLUDED.sources <> '[]'::jsonb THEN EXCLUDED.sources ELSE characters.sources END,
            updated_at=now()
          WHERE characters.source='seed'`,
         [c.slug, c.name, normalizeName(c.name), c.field, c.male, c.alive, c.era, c.region,
          JSON.stringify(c.traits), c.sig, JSON.stringify(c.sigs || []),
-         JSON.stringify(c.facts || {}), c.photoUrl]);
+         JSON.stringify(c.facts || {}), c.photoUrl, JSON.stringify(c.sources || [])]);
+    }
+    for (const c of seed) {
+      const entry = celebrityPhotos[c.name];
+      if (!entry) continue;
+      await this.pool.query(
+        `INSERT INTO character_photos (id,slug,mime,data) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (id) DO NOTHING`,
+        [entry.id, c.slug, entry.mime, Buffer.from(entry.data, 'base64')]);
+      // تُختار ثابتة مرة واحدة؛ اختيار المشرف اللاحق لا يمسحه أي نشر
+      await this.pool.query(
+        `UPDATE characters SET photo_url=$2, photo_candidates=$3::jsonb,
+           photo_selected=true, updated_at=now()
+         WHERE slug=$1 AND source='seed' AND NOT photo_selected`,
+        [c.slug, '/api/photos/' + entry.id,
+         JSON.stringify(['/api/photos/' + entry.id])]);
     }
   }
   async listCharacters(status) {
