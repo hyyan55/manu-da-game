@@ -164,8 +164,10 @@ test('أدمن مضغوط: عنوان سطر واحد ووصف سطرين وبل
   assert.ok(html.includes('المزيد'));
   assert.ok(!html.includes("el('a', null, 'المصدر ↗')"), 'لا مصدر مكرر الاسم');
   assert.ok(!html.includes("el('details')"), 'لا details أصلاً');
-  assert.ok(!html.includes('تعديل متقدم') && !html.includes('textarea'),
-    'لا تعديل JSON في الأدمن أبداً');
+  assert.ok(!html.includes('تعديل متقدم') &&
+    (html.match(/<textarea/g) || []).length === 1 &&
+    html.includes('id="announcement-text"'),
+    'لا تعديل JSON في الأدمن أبداً (textarea وحيدة لرسالة المستخدمين)');
   assert.ok(html.includes('[hidden] { display: none !important; }'), 'hidden يُخفى فعلاً');
   assert.ok(html.includes('photo-grid'), 'شبكة صور مرشحة');
   assert.ok(html.includes('object-position: 50% 12%'), 'قص يركز على الوجه');

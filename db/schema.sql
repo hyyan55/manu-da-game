@@ -66,3 +66,11 @@ CREATE TABLE IF NOT EXISTS character_photos (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_character_photos_slug ON character_photos(slug);
+
+-- إعدادات عامة من الإدارة (رسالة المستخدمين مرة واحدة وغيرها):
+-- قيمة JSON لكل مفتاح، فتُحرر الرسالة من اللوحة بلا نشر كود جديد
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

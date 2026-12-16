@@ -289,3 +289,13 @@ input::placeholder { color: #8aa5b8; }
   .photo-frame { width: 168px; height: 144px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* رسالة المستخدمين مرة واحدة: حوار وسط الشاشة بزر موافق فقط */
+.announce-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  background: rgba(16,29,53,.55); padding: 20px; }
+.announce-modal[hidden] { display: none; }
+.announce-card { width: min(420px, 100%); background: #fff; border-radius: 22px;
+  padding: 24px 20px 20px; text-align: center; box-shadow: 0 24px 50px rgba(15,51,84,.35); }
+.announce-modal-text { margin: 0 0 18px; font-size: 1.12rem; font-weight: 800;
+  line-height: 1.8; color: var(--ink); white-space: pre-line; }
+.announce-card button { width: 100%; }

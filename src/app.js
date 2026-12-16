@@ -123,6 +123,16 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
     res.json({ ok: true, characters: characters.length, ai: !!(gemini && gemini.available), db });
   });
 
+  // رسالة المستخدمين مرة واحدة: الموقع والتطبيق يجلبانها عند الفتح،
+  // ويعرضانها إن لم يرَ المستخدم معرّفها من قبل (حفظ محلي عنده)
+  app.get('/api/announcement', async (req, res, next) => {
+    try {
+      const a = store.getAnnouncement ? await store.getAnnouncement() : null;
+      res.set('Cache-Control', 'no-store');
+      res.json({ announcement: a && a.enabled && a.text ? { id: a.id, text: a.text } : null });
+    } catch (e) { next(e); }
+  });
+
   app.post('/api/sessions', playLimit, async (req, res, next) => {
     try {
       const state = { answers: [], confirmationFor: null, confirmationMatches: 0, sigConfirmedFor: null, excludedSlugs: [] };
@@ -343,6 +353,31 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
         .map((t) => genderizeText(TRAIT_LABELS[t], c.male)),
     };
   }
+  // تحرير رسالة المستخدمين من اللوحة: «إرسال» بمعرّف جديد فتظهر مرة
+  // واحدة لكل مستخدم من جديد، و«حفظ/إيقاف» بنفس المعرّف فلا تتكرر
+  app.get('/api/admin/announcement', adminAuth, async (req, res, next) => {
+    try { res.json({ announcement: await store.getAnnouncement() }); }
+    catch (e) { next(e); }
+  });
+  app.post('/api/admin/announcement', adminAuth, async (req, res, next) => {
+    try {
+      const text = String(req.body?.text || '').trim().slice(0, 500);
+      const enabled = req.body?.enabled !== false;
+      if (enabled && !text)
+        return res.status(400).json({ error: 'invalid_text', message: 'اكتب نص الرسالة أولاً' });
+      const current = await store.getAnnouncement();
+      const renew = req.body?.renew === true;
+      const announcement = {
+        id: renew ? 'msg-' + Date.now().toString(36) + '-' +
+          crypto.randomBytes(3).toString('hex') : (current?.id || 'msg-' + Date.now().toString(36)),
+        text: text || current?.text || '',
+        enabled,
+      };
+      res.json({ ok: true, announcement: await store.setAnnouncement(announcement),
+        message: renew ? 'أُرسلت الرسالة، ستظهر مرة واحدة لكل مستخدم ✓'
+          : 'حُفظت الرسالة ✓' });
+    } catch (e) { next(e); }
+  });
   app.get('/api/admin/pending', adminAuth, async (req, res, next) => {
     try { res.json({ pending: (await refreshedPending()).map(presentCharacter) }); }
     catch (e) { next(e); }

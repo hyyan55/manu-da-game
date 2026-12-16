@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="styles.css?v=29">
 <style>
   /* لوحة مشرف مضغوطة للهاتف: عنوان سطر واحد وبطاقة مدمجة في شاشة واحدة تقريباً */
   .admin-wrap { width: min(560px, 100%); margin: 0 auto; padding: 10px 8px 18px; }
@@ -90,7 +90,7 @@
   .login-error { background: var(--paper); border: 2px solid var(--red); color: var(--red-dark);
     border-radius: 14px; padding: 10px 14px; margin: 14px 0 0; display: none; font-weight: 800; }
   .login-card button.primary { margin-top: 18px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; margin: 10px 0 0; }
   .tabs button { min-height: 44px; font-size: .95rem; }
   .tabs button.active { background: var(--green); color: #fff; }
   .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 9px 0 0; }
@@ -151,6 +151,7 @@
     <button type="button" class="ghost active" id="tab-pending">بانتظار القبول</button>
     <button type="button" class="ghost" id="tab-celebrities">المشاهير</button>
     <button type="button" class="ghost" id="tab-all">كل الشخصيات</button>
+    <button type="button" class="ghost" id="tab-message">رسالة المستخدمين</button>
   </div>
   <section id="pending-section"><div id="list">جارٍ التحميل…</div></section>
   <section id="celebrities-section" hidden>
@@ -178,13 +179,26 @@
     <p class="count-line" id="count-line"></p>
     <div id="all-list"></div>
   </section>
+  <section id="message-section" hidden>
+    <p class="count-line">رسالة تظهر مرة واحدة لكل مستخدم في الموقع والتطبيق، وبعد ضغط «موافق» لا تظهر له ثانية. «إرسال رسالة جديدة» يجعلها تظهر مرة واحدة من جديد حتى لمن رأى السابقة.</p>
+    <label for="announcement-text" style="display:block;font-weight:800;margin:10px 0 6px">نص الرسالة</label>
+    <textarea id="announcement-text" rows="4" maxlength="500" style="width:100%;font-family:inherit;font-size:1rem;font-weight:700;line-height:1.7;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)"></textarea>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin:12px 0">
+      <input type="checkbox" id="announcement-enabled" checked style="width:20px;height:20px"> الرسالة مفعّلة
+    </label>
+    <div class="actions" style="position:static">
+      <button type="button" class="primary" id="announcement-send">إرسال رسالة جديدة</button>
+      <button type="button" class="ghost" id="announcement-save">حفظ / إيقاف</button>
+    </div>
+    <p class="photo-msg" id="announcement-msg"></p>
+  </section>
   <section id="detail-section" hidden>
     <button type="button" class="ghost back-btn" id="back-btn">→ رجوع للقائمة</button>
     <div id="detail"></div>
   </section>
 </main>
 </div>
-<script src="network.js?v=28"></script>
+<script src="network.js?v=29"></script>
 <script>
 const NET = globalThis.ManuNetwork || {
   OFFLINE_MESSAGE: 'لا يوجد اتصال بالإنترنت، شغّل الشبكة وجرّب تاني',
@@ -628,14 +642,53 @@ function showTab(tab) {
   document.getElementById('tab-pending').classList.toggle('active', tab === 'pending');
   document.getElementById('tab-celebrities').classList.toggle('active', tab === 'celebrities');
   document.getElementById('tab-all').classList.toggle('active', tab === 'all');
+  document.getElementById('tab-message').classList.toggle('active', tab === 'message');
   document.getElementById('detail-section').hidden = true;
   document.getElementById('pending-section').hidden = tab !== 'pending';
   document.getElementById('celebrities-section').hidden = tab !== 'celebrities';
   document.getElementById('all-section').hidden = tab !== 'all';
+  document.getElementById('message-section').hidden = tab !== 'message';
 }
 document.getElementById('tab-pending').addEventListener('click', () => showTab('pending'));
 document.getElementById('tab-celebrities').addEventListener('click', () => showTab('celebrities'));
 document.getElementById('tab-all').addEventListener('click', () => showTab('all'));
+document.getElementById('tab-message').addEventListener('click', () => showTab('message'));
+// رسالة المستخدمين مرة واحدة: تحميل الحالي، إرسال بمعرّف جديد، أو حفظ/إيقاف بنفسه
+async function loadAnnouncement() {
+  try {
+    const r = await adminFetch('/api/admin/announcement');
+    if (!r.ok) return;
+    const d = await r.json();
+    const a = d.announcement || {};
+    document.getElementById('announcement-text').value = a.text || '';
+    document.getElementById('announcement-enabled').checked = a.enabled !== false;
+  } catch { /* تبقى الحقول كما هي */ }
+}
+async function saveAnnouncement(renew) {
+  const msg = document.getElementById('announcement-msg');
+  const send = document.getElementById('announcement-send');
+  const save = document.getElementById('announcement-save');
+  send.disabled = save.disabled = true;
+  try {
+    const r = await adminFetch('/api/admin/announcement', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: document.getElementById('announcement-text').value,
+        enabled: document.getElementById('announcement-enabled').checked,
+        renew,
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { showLogin('انتهت الجلسة، سجّل الدخول مجدداً'); return; }
+    if (!r.ok) throw responseError(r, d, 'تعذّر حفظ الرسالة، حاول مجدداً');
+    msg.textContent = d.message || 'حُفظت الرسالة ✓';
+    showNetworkAlert('');
+  } catch (err) {
+    msg.textContent = connectionMessage(err, 'تعذّر حفظ الرسالة، حاول مجدداً');
+  } finally { send.disabled = save.disabled = false; }
+}
+document.getElementById('announcement-send').addEventListener('click', () => saveAnnouncement(true));
+document.getElementById('announcement-save').addEventListener('click', () => saveAnnouncement(false));
 document.getElementById('back-btn').addEventListener('click', () => showTab(currentTab));
 function renderPending() {
   document.getElementById('tab-pending').textContent =
@@ -696,6 +749,7 @@ function renderAll() {
       document.getElementById('pending-section').hidden = true;
       document.getElementById('celebrities-section').hidden = true;
       document.getElementById('all-section').hidden = true;
+      document.getElementById('message-section').hidden = true;
       const detail = document.getElementById('detail');
       detail.innerHTML = '';
       detail.appendChild(buildCard(c));
@@ -738,6 +792,7 @@ async function load() {
     }
   loadingView.hidden = true; loginView.hidden = true; panelView.hidden = false;
   renderPending();
+  loadAnnouncement();
   renderCelebrities();
   renderAll();
   showTab(currentTab);

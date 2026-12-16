@@ -31,7 +31,7 @@ test('صور: عدة مرشحات وقص وجه وافتراضية عند الغ
 
 test('أدمن: لا تعديل JSON أبداً وأزرار واضحة وبلا كاش', () => {
   assert.ok(!admin.includes('تعديل متقدم'), 'لا زر تعديل متقدم');
-  assert.ok(!admin.includes('json-toggle') && !admin.includes('textarea'),
+  assert.ok(!admin.includes('json-toggle') && (admin.match(/<textarea/g) || []).length === 1,
     'لا حاوية JSON في الصفحة ولا سكربتها');
   assert.ok(admin.includes('[hidden] { display: none !important; }'));
   assert.ok(server.includes("Cache-Control', 'no-store'"), 'صفحة الأدمن بلا كاش');

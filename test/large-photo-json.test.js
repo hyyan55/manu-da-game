@@ -105,7 +105,9 @@ test('أدمن: لا زر ولا حاوية تعديل JSON بعد رسم الب
     'tab-pending', 'tab-celebrities', 'tab-all', 'pending-section',
     'celebrities-section', 'celebrities-count', 'celebrities-list', 'all-section',
     'detail-section', 'detail', 'back-btn', 'search-input', 'field-filter',
-    'status-filter', 'sort-select', 'count-line', 'all-list']) {
+    'status-filter', 'sort-select', 'count-line', 'all-list', 'tab-message',
+    'message-section', 'announcement-text', 'announcement-enabled',
+    'announcement-send', 'announcement-save', 'announcement-msg', 'network-alert']) {
     byId[id] = new Node('div');
     byId[id].value = '';
     byId[id].options = [{}];

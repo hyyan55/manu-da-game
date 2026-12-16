@@ -9,6 +9,13 @@ const { normalizePhotoChoice } = require('./photo-choice');
 // صور المشاهير الجدد الحقيقية من حساباتهم الرسمية (بايتات مضمّنة نصياً
 // لأن روابط CDN تيك توك موقّعة وتنتهي): تُزرع في character_photos عند
 // الإقلاع وتُختار ثابتة، ولا تُستبدل أبداً بعد اختيار المشرف صورة أخرى
+// رسالة المستخدمين الافتراضية عند أول إقلاع فقط: بعدها تحكمها الإدارة
+// من اللوحة، وإعادة النشر لا تعيد تفعيلها ولا تمسح تعديل المشرف
+const DEFAULT_ANNOUNCEMENT = {
+  id: 'new-characters-2026-12-16',
+  text: 'تمت إضافة شخصيات جديدة 🎉\nافولي والتش واولاد حيدر وكارتا وعلي بطة وكبريتيد وغيرهم — جرّب تخمّنهم!',
+  enabled: true,
+};
 let celebrityPhotos = {};
 try { celebrityPhotos = require('./celebrity-photos.json'); } catch { celebrityPhotos = {}; }
 
@@ -47,13 +54,14 @@ class FileStore {
     this.kind = 'local';
     this.file = file || process.env.LOCAL_DB_FILE ||
       path.join(__dirname, '..', 'data', 'local-db.json');
-    this.data = { characters: [], sessions: [], photos: [] };
+    this.data = { characters: [], sessions: [], photos: [], announcement: null };
   }
   async init(seed) {
     if (fs.existsSync(this.file)) {
       try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* ابدأ فارغاً */ }
     }
     this.data.photos = this.data.photos || [];
+    if (!this.data.announcement) this.data.announcement = { ...DEFAULT_ANNOUNCEMENT };
     for (const c of seed) {
       const i = this.data.characters.findIndex((x) => x.slug === c.slug);
       const row = { ...c, photo_url: c.photoUrl, normalized_name: normalizeName(c.name) };
@@ -159,6 +167,14 @@ class FileStore {
     Object.assign(s, patch); this.save();
     return s;
   }
+  async getAnnouncement() {
+    return this.data.announcement ? { ...this.data.announcement } : { ...DEFAULT_ANNOUNCEMENT };
+  }
+  async setAnnouncement(announcement) {
+    this.data.announcement = { ...announcement };
+    this.save();
+    return { ...this.data.announcement };
+  }
   async close() {}
 }
 
@@ -198,6 +214,12 @@ class PgStore {
         `INSERT INTO character_photos (id,slug,mime,data) VALUES ($1,$2,$3,$4)
          ON CONFLICT (id) DO NOTHING`,
         [entry.id, c.slug, entry.mime, Buffer.from(entry.data, 'base64')]);
+      // رسالة المستخدمين الافتراضية تُزرع مرة واحدة فقط (DO NOTHING):
+      // تعديل/إيقاف المشرف من اللوحة يبقى عبر كل إعادة نشر
+      await this.pool.query(
+        `INSERT INTO app_settings (key,value) VALUES ('announcement',$1::jsonb)
+         ON CONFLICT (key) DO NOTHING`,
+        [JSON.stringify(DEFAULT_ANNOUNCEMENT)]);
       // تُختار ثابتة مرة واحدة؛ اختيار المشرف اللاحق لا يمسحه أي نشر
       await this.pool.query(
         `UPDATE characters SET photo_url=$2, photo_candidates=$3::jsonb,
@@ -323,6 +345,19 @@ class PgStore {
       `UPDATE sessions SET ${sets.join(',')}, updated_at=now() WHERE id=$${idParam} RETURNING *`, vals);
     return rows[0] || null;
   }
+  async getAnnouncement() {
+    const { rows } = await this.pool.query(
+      "SELECT value FROM app_settings WHERE key='announcement'");
+    return rows[0] ? rows[0].value : { ...DEFAULT_ANNOUNCEMENT };
+  }
+  async setAnnouncement(announcement) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO app_settings (key,value) VALUES ('announcement',$1::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()
+       RETURNING value`,
+      [JSON.stringify(announcement)]);
+    return rows[0].value;
+  }
   async close() { await this.pool.end(); }
 }
 
@@ -330,4 +365,4 @@ function createStore() {
   return process.env.DATABASE_URL ? new PgStore(process.env.DATABASE_URL) : new FileStore();
 }
 
-module.exports = { createStore, FileStore, PgStore, toCharacter };
+module.exports = { createStore, FileStore, PgStore, toCharacter, DEFAULT_ANNOUNCEMENT };

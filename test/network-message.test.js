@@ -52,13 +52,13 @@ test('اللعبة والأدمن والتطبيق يعرضون تنبيه ال�
   const main = read('android/app/src/main/java/com/hayyan/manuda/ui/MainActivity.java');
   const bundle = read('android/bundle-assets.py');
 
-  assert.ok(index.includes('network.js?v=28') && index.includes('id="error-retry"'));
+  assert.ok(index.includes('network.js?v=29') && index.includes('id="error-retry"'));
   assert.ok(index.includes('إعادة المحاولة'));
   assert.ok(app.includes('NET.OFFLINE_MESSAGE') || app.includes('messageForError'));
   assert.ok(!app.includes("fail('حصلت مشكلة، جرّب تاني')"),
     'لا رسالة عامة عند انقطاع الشبكة');
   assert.ok(app.includes('autoRetryOnOnline'), 'استعادة تلقائية للأفعال الآمنة');
-  assert.ok(admin.includes('network.js?v=28'));
+  assert.ok(admin.includes('network.js?v=29'));
   assert.ok(admin.includes('NET.OFFLINE_MESSAGE'));
   assert.ok(admin.includes('id="retry-btn"') && admin.includes('إعادة المحاولة'));
   assert.ok(api.includes(NET.OFFLINE_MESSAGE), 'رسالة التطبيق الأصلية نفسها');

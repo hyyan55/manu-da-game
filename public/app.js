@@ -189,3 +189,23 @@ $('btn-learn').addEventListener('click', () => guard(async () => {
 }, { autoRetryOnOnline: true }));
 setMood('welcome');
 show('start');
+// رسالة المستخدمين مرة واحدة: تُجلب من السيرفر عند الفتح، وتظهر إن لم
+// يرَ هذا المتصفح معرّفها؛ «موافق» يحفظ المعرّف فلا تظهر ثانية أبداً،
+// ورسالة جديدة من الإدارة بمعرّف جديد تظهر مرة واحدة من جديد
+(async () => {
+  try {
+    const res = await fetch('/api/announcement', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { announcement } = await res.json();
+    if (!announcement || !announcement.id || !announcement.text) return;
+    let seen = null;
+    try { seen = localStorage.getItem('manu_seen_announcement_id'); } catch {}
+    if (seen === announcement.id) return;
+    $('announce-modal-text').textContent = announcement.text;
+    $('announce-modal').hidden = false;
+    $('announce-modal-ok').addEventListener('click', () => {
+      try { localStorage.setItem('manu_seen_announcement_id', announcement.id); } catch {}
+      $('announce-modal').hidden = true;
+    }, { once: true });
+  } catch { /* بلا شبكة: لا رسالة ولا خطأ، تظهر في فتح لاحق */ }
+})();

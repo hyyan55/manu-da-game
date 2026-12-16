@@ -2,7 +2,9 @@ package com.hayyan.manuda.ui;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -18,6 +20,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -129,6 +132,7 @@ public final class MainActivity extends AppCompatActivity {
         images = ImageLoader.get(this, api);
         bindViews();
         wireActions();
+        checkAnnouncement();
         ads = new AdsManager(this);
         ads.attachBanner(findViewById(R.id.bannerContainer));
         watchNetwork();
@@ -154,6 +158,40 @@ public final class MainActivity extends AppCompatActivity {
             setMood("welcome");
             show("start");
         }
+    }
+
+    // رسالة المستخدمين مرة واحدة: تُجلب من السيرفر عند الفتح وتظهر إن لم
+    // يرَ هذا الجهاز معرّفها؛ «موافق» يحفظ المعرّف في SharedPreferences
+    // فلا تظهر ثانية، ورسالة جديدة من الإدارة بمعرّف جديد تظهر مرة واحدة.
+    // أي رسالة مستقبلية تُرسل من لوحة الإدارة بلا تحديث للتطبيق.
+    private boolean announcementChecked;
+    private void checkAnnouncement() {
+        if (announcementChecked) return;
+        announcementChecked = true;
+        api.get("/api/announcement", new ApiClient.ResultCallback() {
+            @Override public void onSuccess(JSONObject data) {
+                JSONObject a = data.optJSONObject("announcement");
+                if (a == null) return;
+                String id = a.optString("id", "");
+                String text = a.optString("text", "");
+                if (id.isEmpty() || text.isEmpty()) return;
+                SharedPreferences prefs =
+                        getSharedPreferences("manu_announcements", Context.MODE_PRIVATE);
+                if (id.equals(prefs.getString("seen_id", ""))) return;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setMessage(text)
+                            .setCancelable(false)
+                            .setPositiveButton("موافق", (dialog, which) ->
+                                    prefs.edit().putString("seen_id", id).apply())
+                            .show();
+                });
+            }
+            @Override public void onError(ApiClient.ApiError error) {
+                // بلا شبكة: لا رسالة ولا خطأ، تظهر في فتح لاحق
+            }
+        });
     }
 
     private void bindViews() {
