@@ -39,7 +39,13 @@ function createApp({ store, gemini, wiki, notify = notifyPendingCharacter }) {
     res.set('Referrer-Policy', isAdPage ? 'strict-origin-when-cross-origin' : 'no-referrer');
     next();
   });
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.use(express.static(path.join(__dirname, '..', 'public'), {
+    setHeaders(res, filePath) {
+      // HTML لا يُخزَّن أبداً: هاتف المستخدم قد يفتح نسخة قديمة من الصفحة
+      // بأصول قديمة فلا تصل إليه الرسائل/التحديثات الجديدة
+      if (filePath.endsWith('.html')) res.set('Cache-Control', 'no-store');
+    },
+  }));
 
   const playLimit = rateLimiter({ windowMs: 60_000, max: 360 }); // يتسع لإعادة تشغيل جلسة مسترجعة
   const learnLimit = rateLimiter({ windowMs: 3600_000, max: 10 });

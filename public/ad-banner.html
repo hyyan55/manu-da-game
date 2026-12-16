@@ -27,5 +27,52 @@
 <script data-cfasync="false" src="https://bauval.org/14/06a431be6580740ef4e1838a75c60cb0"></script>
 
 
+<style>
+  #manu-announce{position:fixed;inset:0;z-index:2147483647;background:#101D35;color:#fff;
+    display:flex;align-items:center;gap:10px;padding:10px 14px;box-sizing:border-box;
+    font-family:system-ui,sans-serif;direction:rtl}
+  #manu-announce p{flex:1;margin:0;font-size:15px;font-weight:700;line-height:1.55;white-space:pre-line}
+  #manu-announce button{background:#2878E8;color:#fff;border:0;border-radius:999px;
+    padding:10px 22px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;flex:none}
+  #manu-announce.big{flex-direction:column;justify-content:center;text-align:center;padding:20px}
+  #manu-announce.big p{flex:none;font-size:18px}
+</style>
+<script>
+  // رسالة المستخدمين مرة واحدة داخل صفحة الإعلان: التطبيق الحالي
+  // يحمّل هذه الصفحة من السيرفر، فتصل الرسالة بلا إصدار جديد.
+  // «موافق» يحفظ المعرّف في localStorage فلا تعود، ويظهر الإعلان تحتها.
+  (function () {
+    fetch('/api/announcement', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var a = d && d.announcement;
+        if (!a || !a.id || !a.text) return;
+        var seen = null;
+        try { seen = localStorage.getItem('manu_seen_announcement_id'); } catch (e) {}
+        if (seen === a.id) return;
+        var box = document.createElement('div');
+        box.id = 'manu-announce';
+        if (document.body.classList.contains('big')) box.className = 'big';
+        var p = document.createElement('p');
+        p.textContent = a.text;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'موافق';
+        btn.onclick = function () {
+          try { localStorage.setItem('manu_seen_announcement_id', a.id); } catch (e) {}
+          box.remove();
+        };
+        box.appendChild(p);
+        box.appendChild(btn);
+        document.body.appendChild(box);
+        // ودجت الشبكة قد يُحقن بعدنا فوق الزر؛ أعد الرسالة للأعلى
+        var keep = setInterval(function () {
+          if (!box.isConnected) { clearInterval(keep); return; }
+          if (document.body.lastElementChild !== box) document.body.appendChild(box);
+        }, 800);
+      })
+      .catch(function () {});
+  })();
+</script>
 </body>
 </html>

@@ -192,7 +192,8 @@ show('start');
 // رسالة المستخدمين مرة واحدة: تُجلب من السيرفر عند الفتح، وتظهر إن لم
 // يرَ هذا المتصفح معرّفها؛ «موافق» يحفظ المعرّف فلا تظهر ثانية أبداً،
 // ورسالة جديدة من الإدارة بمعرّف جديد تظهر مرة واحدة من جديد
-(async () => {
+let announcementShowingId = null;
+async function checkAnnouncement() {
   try {
     const res = await fetch('/api/announcement', { cache: 'no-store' });
     if (!res.ok) return;
@@ -200,12 +201,21 @@ show('start');
     if (!announcement || !announcement.id || !announcement.text) return;
     let seen = null;
     try { seen = localStorage.getItem('manu_seen_announcement_id'); } catch {}
-    if (seen === announcement.id) return;
+    if (seen === announcement.id || announcementShowingId === announcement.id) return;
+    announcementShowingId = announcement.id;
     $('announce-modal-text').textContent = announcement.text;
     $('announce-modal').hidden = false;
-    $('announce-modal-ok').addEventListener('click', () => {
+    $('announce-modal-ok').onclick = () => {
       try { localStorage.setItem('manu_seen_announcement_id', announcement.id); } catch {}
       $('announce-modal').hidden = true;
-    }, { once: true });
+      announcementShowingId = null;
+    };
   } catch { /* بلا شبكة: لا رسالة ولا خطأ، تظهر في فتح لاحق */ }
-})();
+}
+checkAnnouncement();
+// الهاتف قد يستعيد تبويباً قديماً من الذاكرة (bfcache) بلا إعادة تحميل،
+// فلا يُستدعى فحص الفتح أصلاً؛ أعد الفحص عند الاستعادة وعودة الواجهة
+window.addEventListener('pageshow', checkAnnouncement);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkAnnouncement();
+});

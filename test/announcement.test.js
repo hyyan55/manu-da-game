@@ -87,3 +87,16 @@ test('android next release fetches announcement, موافق saves seen id', () =
   assert.match(read('android/app/build.gradle'), /versionCode 31/);
   assert.match(read('android/app/build.gradle'), /versionName "3.2.14"/);
 });
+
+test('ad pages carry the one-time announcement for the current app', () => {
+  for (const f of ['public/ad-banner.html', 'public/ad-interstitial.html']) {
+    const html = read(f);
+    assert.ok(html.includes("fetch('/api/announcement'"), f);
+    assert.ok(html.includes('manu_seen_announcement_id'), f);
+    assert.ok(html.includes("'موافق'"), f);
+    assert.ok(html.includes('bauval.org/22/') && html.includes('bauval.org/14/'),
+      f + ': ad units stay');
+  }
+  const index = read('public/index.html');
+  assert.ok(index.includes('app.js?v=30'), 'asset version bumped');
+});
