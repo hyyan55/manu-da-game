@@ -47,10 +47,10 @@ test('مواصلة بعد إعلان خاطئ: خالد عمر يوسف ثم ا�
 });
 
 test('إعلانان خاطئان متتاليان: حد الأسئلة يمتد والمستبعدتان لا تعودان', () => {
-  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: [] }), 30);
-  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a'] }), 40);
-  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a', 'b'] }), 50);
-  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a', 'b', 'c'] }), 50);
+  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: [] }), 40);
+  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a'] }), 50);
+  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a', 'b'] }), 60);
+  assert.strictEqual(engine.effectiveMaxQuestions({ excludedSlugs: ['a', 'b', 'c'] }), 60);
   const wardi = byName('محمد وردي');
   const osman = byName('عثمان حسين');
   const { announced } = playWithRejects([wardi, osman, osman]);

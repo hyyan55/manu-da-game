@@ -6,13 +6,13 @@ const { BANNED_TRAITS } = require('./question-policy');
 const { genderizeText } = require('./gender');
 
 const CONFIG = {
-  maxQuestions: 30, minQuestions: 10, announceProbability: 0.72,
+  maxQuestions: 40, minQuestions: 10, announceProbability: 0.72,
   announceMargin: 0.35,
   confirmationTrigger: 0.45, confirmationsRequired: 2,
   maxConfirmationAttempts: 4, confirmationCooldown: 3,
   strengthYes: 0.93, strengthProbably: 0.80,
-  // المواصلة بعد إعلان خاطئ: +10 أسئلة لكل إعلان مرفوض، بحد أقصى إجمالي 50
-  extraQuestionsPerReject: 10, absoluteMaxQuestions: 50, minQuestionsAfterReject: 2,
+  // المواصلة بعد إعلان خاطئ: +10 أسئلة لكل إعلان مرفوض، بحد أقصى إجمالي 60
+  extraQuestionsPerReject: 10, absoluteMaxQuestions: 60, minQuestionsAfterReject: 2,
 };
 
 // حد الأسئلة الفعلي للجولة: يمتد مع كل إعلان خاطئ يرفضه اللاعب
@@ -182,15 +182,26 @@ function nextStepInner(allCharacters, state) {
     (state.confirmationFor === top.character.slug &&
       (state.confirmationMatches || 0) >= 1 && answers.length >= 20 &&
       top.probability >= 0.62 && margin >= 0.30) ||
+    // متصدر واضح بعد أسئلة كثيرة وتأكيد واحد: أعلن بدل الاستسلام
+    (state.confirmationFor === top.character.slug &&
+      (state.confirmationMatches || 0) >= 1 && answers.length >= 28 &&
+      top.probability >= 0.50 && margin >= 0.22) ||
     (top.probability >= 0.995 && margin >= 0.98)
   );
   if (canAnnounce) return { type: 'announce', character: top.character, scored };
-  if (answers.length >= maxQuestions) return { type: 'give_up', scored };
+  if (answers.length >= maxQuestions) {
+    // عند الحد: متصدر واضح يُعلن، ولا استسلام وشخصية مطابقة موجودة
+    if (top.probability >= 0.40 && margin >= 0.18)
+      return { type: 'announce', character: top.character, scored };
+    return { type: 'give_up', scored };
+  }
 
   // مرحلة التأكيد الصامت: أسئلة تفرّق المتصدر عن أقرب منافسيه
   const inConfirmation =
     answers.length >= 6 &&
     (top.probability >= CONFIG.confirmationTrigger ||
+      // تعادل متصدرين متشابهين (افولي/حامد): أسئلة فاصلة بدل الاستسلام
+      (answers.length >= 10 && top.probability >= 0.28) ||
       (answers.length >= maxQuestions - 4 && top.probability >= 0.35)) &&
     answers.length >= (state.cooldownUntil || 0) &&
     !(state.confirmationFor === top.character.slug && (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired);
@@ -198,7 +209,7 @@ function nextStepInner(allCharacters, state) {
     const rivals = scored.slice(1, 6);
     // تأكيد بأسئلة صفات عامة مشتركة فقط تفصل المتصدر عن منافسيه
     const options = QUESTIONS
-      .filter((q) => !asked.has(q.id) && q.stage === 'detail' && isAskable(characters, q.id))
+      .filter((q) => !asked.has(q.id) && q.stage !== 'general' && isAskable(characters, q.id))
       .map((q) => {
         const topVal = cachedValue(top.character, q.id);
         if (topVal === null) return null;
@@ -244,10 +255,37 @@ function nextStepInner(allCharacters, state) {
       .sort((a, b) => b.gain - a.gain);
   }
   if (!ranked.length) {
+    // لا استسلام سريع: أي سؤال متبقٍ يفصل المتصدر عن أقرب منافسيه
+    // يُسأل مهما كان مكسبه صغيراً، قبل التفكير في «غلبتني»
+    const rivals = scored.slice(1, 10);
+    const separating = QUESTIONS
+      .filter((q) => !asked.has(q.id) && isAskable(characters, q.id))
+      .map((q) => {
+        const topVal = cachedValue(top.character, q.id);
+        if (topVal === null) return null;
+        let separates = 0;
+        for (const r of rivals) {
+          const rv = cachedValue(r.character, q.id);
+          if (rv !== null && rv !== topVal) separates += r.probability;
+        }
+        return { q, score: separates * knowability(q.id) };
+      })
+      .filter((x) => x && x.score > 0)
+      .sort((a, b) => b.score - a.score);
+    if (separating.length) {
+      return {
+        type: 'question', confirmation: true, confirmationFor: top.character.slug,
+        question: separating[0].q, candidates: separating.slice(0, 5).map((o) => o.q), scored,
+      };
+    }
     const confirmedNow = state.confirmationFor === top.character.slug &&
       (state.confirmationMatches || 0) >= CONFIG.confirmationsRequired;
     if (top.probability >= CONFIG.announceProbability &&
         (answers.length >= minQuestions || confirmedNow)) {
+      return { type: 'announce', character: top.character, scored };
+    }
+    // متصدر واضح ونفدت الأسئلة الفاصلة: أعلنه بدل الاستسلام وهو موجود
+    if (answers.length >= 20 && top.probability >= 0.45 && margin >= 0.20) {
       return { type: 'announce', character: top.character, scored };
     }
     return { type: 'give_up', scored };

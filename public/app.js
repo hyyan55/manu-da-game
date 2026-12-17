@@ -82,7 +82,7 @@ function render(step) {
   document.querySelectorAll('[data-answer].picked').forEach((b) => b.classList.remove('picked'));
   if (step.type === 'question') {
     $('qnum').textContent = step.questionNumber;
-    $('progress-fill').style.width = Math.min(100, Math.max(3, step.questionNumber / 30 * 100)) + '%';
+    $('progress-fill').style.width = Math.min(100, Math.max(3, step.questionNumber / 40 * 100)) + '%';
     const qEl = $('question');
     qEl.textContent = step.text;
     // خط السؤال يتناسب مع طوله حتى لا يتجاوز ثلاثة أسطر في صندوق واسع

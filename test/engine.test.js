@@ -40,6 +40,34 @@ test('انحدار حميدتي: إعلان بأسئلة عامة فقط بلا 
   assert.ok(questions <= 16, 'أسئلة=' + questions);
 });
 
+test('انحدار افولي: لا استسلام سريع رغم تشابهه مع حامد وعلي بطة', () => {
+  for (const name of ['افولي', 'التش الكوميدي', 'كارتا', 'حيان محمد', 'محمد وردي']) {
+    const target = characters.find((c) => c.name === name);
+    const { step, questions } = playPerfect(target);
+    assert.strictEqual(step.type, 'announce', name);
+    assert.strictEqual(step.character.slug, target.slug, name);
+    assert.ok(questions <= 20, name + ' أسئلة=' + questions);
+  }
+  // لاعب لا يعرف أعداد المتابعين ولا يجيب إلا بغالباً: كان يستسلم عند 14-15
+  const target = characters.find((c) => c.name === 'افولي');
+  let state = { answers: [], confirmationFor: null, confirmationMatches: 0 };
+  for (let i = 0; i < 45; i++) {
+    const step = engine.nextStep(characters, state);
+    if (step.type !== 'question') {
+      assert.strictEqual(step.type, 'announce');
+      assert.strictEqual(step.character.slug, target.slug);
+      assert.ok(state.answers.length >= 10);
+      return;
+    }
+    const v = valueOf(target, step.question.id);
+    const ans = step.question.id.includes('followers') || v === null ? 'dont_know'
+      : v ? 'probably_yes' : 'probably_no';
+    state.pendingConfirmationFor = step.confirmation ? step.confirmationFor : null;
+    state = engine.applyAnswer(characters, state, step.question.id, ans);
+  }
+  assert.fail('لم تنته جولة افولي');
+});
+
 test('محاكاة لاعب واقعي (جولتان لكل شخصية)', async () => {
   const { simulate } = await import('../scripts/simulate.mjs');
   const r = simulate(2);

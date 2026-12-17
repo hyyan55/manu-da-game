@@ -188,6 +188,26 @@ const TRAITS = {
   followers_over_1500k: ['هل للشخصية أكثر من مليون ونصف المليون متابع؟', null],
   group_content: ['هل تظهر الشخصية غالباً مع مجموعة أو شركاء في محتواها؟', ['acting', 'media']],
   musical_content: ['هل يمزج محتوى الشخصية الكوميديا بالموسيقى أو العزف؟', ['acting', 'media', 'singer']],
+  // صفات غير مباشرة مشتركة لصناع المحتوى: نوع المحتوى والأسلوب والجمهور
+  // وفئات المتابعين، حتى تتمايز الشخصيات المتشابهة بلا معلومة مباشرة واحدة
+  short_video: ['هل اشتهرت الشخصية بمقاطع فيديو قصيرة؟', ['acting', 'media', 'society', 'singer']],
+  sketch_comedy: ['هل تقدّم الشخصية اسكتشات كوميدية قصيرة؟', ['acting']],
+  solo_content: ['هل تظهر الشخصية غالباً وحدها في محتواها؟', ['acting', 'media']],
+  multiple_roles: ['هل تؤدي الشخصية أدواراً أو شخصيات متعددة في العمل الواحد؟', ['acting']],
+  spontaneous_style: ['هل أسلوب الشخصية عفوي وارتجالي أكثر من كونه مكتوباً؟', ['acting', 'media']],
+  catchphrase: ['هل للشخصية عبارة مشهورة يرددها جمهورها؟', null],
+  youth_audience: ['هل جمهور الشخصية غالباً من الشباب؟', null],
+  recent_fame: ['هل اشتهرت الشخصية في السنوات الأخيرة؟', null],
+  family_content: ['هل يظهر أهل الشخصية أو إخوتها معها في محتواها؟', ['acting', 'media']],
+  facebook_creator: ['هل للشخصية شهرة كبيرة على فيسبوك أيضاً؟', ['acting', 'media', 'society']],
+  followers_over_100k: ['هل للشخصية أكثر من مئة ألف متابع؟', null],
+  followers_over_250k: ['هل للشخصية أكثر من ربع مليون متابع؟', null],
+  followers_over_750k: ['هل للشخصية أكثر من ثلاثة أرباع المليون متابع؟', null],
+  followers_over_2m: ['هل للشخصية أكثر من مليوني متابع؟', null],
+  outdoor_content: ['هل تصوّر الشخصية محتواها غالباً في أماكن مفتوحة؟', ['acting', 'media']],
+  costume_content: ['هل تتنكر الشخصية أو تلبس أزياء شخصيات في محتواها؟', ['acting']],
+  tiktok_comedian: ['هل الشخصية كوميدية اشتهرت على تيك توك؟', ['acting']],
+  million_creator: ['هل الشخصية صانعة محتوى بملايين المتابعين؟', ['acting', 'media', 'society']],
 };
 
 const QUESTIONS = [
@@ -253,6 +273,8 @@ const COMBO_RULES = {
   comedy_social: ['comedian', 'social'],
   olympic_athlete: ['athletics', 'olympic'],
   women_pioneer: ['pioneer', 'women'],
+  tiktok_comedian: ['comedian', 'tiktok_creator'],
+  million_creator: ['tiktok_creator', 'million_followers'],
 };
 function deriveComboTraits(character) {
   const traits = new Set(character.traits || []);
