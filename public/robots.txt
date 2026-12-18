@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /ad-banner.html
+Disallow: /ad-interstitial.html
+
+Sitemap: https://manu-da.aclclouds.online/sitemap.xml
