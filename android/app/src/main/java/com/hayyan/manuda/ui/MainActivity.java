@@ -132,6 +132,7 @@ public final class MainActivity extends AppCompatActivity {
         images = ImageLoader.get(this, api);
         bindViews();
         wireActions();
+        loadCharacterCount();
         checkAnnouncement();
         ads = new AdsManager(this);
         ads.attachBanner(findViewById(R.id.bannerContainer));
@@ -191,6 +192,25 @@ public final class MainActivity extends AppCompatActivity {
             @Override public void onError(ApiClient.ApiError error) {
                 // بلا شبكة: لا رسالة ولا خطأ، تظهر في فتح لاحق
             }
+        });
+    }
+
+
+    // عدد الشخصيات الحقيقي من السيرفر، والرقم المكتوب في التخطيط احتياطي عند فشل الشبكة
+    private void loadCharacterCount() {
+        TextView hint = findViewById(R.id.hintCount);
+        if (hint == null || api == null) return;
+        api.get("/api/health", new ApiClient.ResultCallback() {
+            @Override public void onSuccess(JSONObject data) {
+                int n = data.optInt("characters", 0);
+                if (n <= 0) return;
+                StringBuilder arabic = new StringBuilder();
+                for (char c : String.valueOf(n).toCharArray()) {
+                    arabic.append(c >= '0' && c <= '9' ? (char) ('\u0660' + (c - '0')) : c);
+                }
+                runOnUiThread(() -> hint.setText(arabic + " شخصية سودانية بصورها"));
+            }
+            @Override public void onError(ApiClient.ApiError error) { /* يبقى الاحتياطي */ }
         });
     }
 
@@ -400,7 +420,7 @@ public final class MainActivity extends AppCompatActivity {
         if ("question".equals(type)) {
             int number = step.optInt("questionNumber", 1);
             questionNumber.setText(String.valueOf(number));
-            questionProgress.setProgress(Math.min(100, Math.max(3, number * 100 / 30)));
+            questionProgress.setProgress(Math.min(100, Math.max(3, number * 100 / 40)));
             String text = step.optString("text");
             questionText.setText(text);
             int len = text.length();

@@ -6,6 +6,17 @@ let lastFailedAction = null;
 let lastFailedAutoRetry = false;
 const NET = window.ManuNetwork;
 
+// عدد الشخصيات الحقيقي من السيرفر، والرقم المكتوب في الصفحة احتياطي عند فشل الشبكة
+(function loadCharacterCount() {
+  fetch('/api/health').then((r) => r.json()).then((d) => {
+    const n = Number(d && d.characters);
+    if (!Number.isFinite(n) || n <= 0) return;
+    const arabic = String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]);
+    const el = $('hint-count');
+    if (el) el.textContent = arabic + ' شخصية سودانية بصورها';
+  }).catch(() => {});
+})();
+
 const SPEECH = {
   welcome: 'حبابك، فكّر في شخصية',
   thinking: 'خليني أفكّر…',

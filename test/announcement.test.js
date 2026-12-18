@@ -95,5 +95,5 @@ test('ad pages are clean: no announcement, ad units stay', () => {
       f + ': ad units stay');
   }
   const index = read('public/index.html');
-  assert.ok(index.includes('app.js?v=31'), 'asset version bumped');
+  assert.ok(index.includes('app.js?v=32'), 'asset version bumped');
 });

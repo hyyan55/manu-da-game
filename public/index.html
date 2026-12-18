@@ -14,7 +14,7 @@
 <link rel="preload" as="image" href="assets/char-happy.svg">
 <link rel="preload" as="image" href="assets/char-puzzled.svg">
 <link rel="preload" as="image" href="assets/char-angry.svg">
-<link rel="stylesheet" href="styles.css?v=31">
+<link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body data-screen="start" data-mood="welcome">
 <main class="app">
@@ -36,7 +36,7 @@
     <section id="screen-start" class="panel start-panel">
       <p class="lead bubble-lead">فكّر في شخصية سودانية مشهورة، وأنا حأخمّنها بأسئلة بسيطة.</p>
       <button id="btn-start" class="primary big play">العب</button>
-      <p class="hint">١٩٠ شخصية سودانية بصورها</p>
+      <p class="hint" id="hint-count">١٩٠ شخصية سودانية بصورها</p>
     </section>
 
     <div class="qbox" id="qbox">
@@ -96,8 +96,8 @@
   <div class="error" id="error" role="alert" hidden><span id="error-text"></span><button type="button" id="error-retry" hidden>إعادة المحاولة</button></div>
   <footer class="foot"><img src="assets/logo.svg" alt="" width="24" height="24"><span>منو ده؟ — لعبة تخمين الشخصيات السودانية</span></footer>
 </main>
-<script src="network.js?v=31"></script>
+<script src="network.js?v=32"></script>
 <script src="session-client.js?v=8"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
